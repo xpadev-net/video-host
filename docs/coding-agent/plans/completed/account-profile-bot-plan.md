@@ -192,7 +192,7 @@ After backend build, run rtk pnpm -F @video-host/frontend lint, rtk pnpm -F @vid
 - provider: playwright-cli
 - artifact_root: .playwright-cli/
 - base_url: http://localhost:3000
-- app_start_command: rtk pnpm dev:backend and rtk env DEV_SERVER_HOST=localhost rtk pnpm dev:frontend in separate terminals
+- app_start_command: rtk pnpm dev:backend and rtk proxy env DEV_SERVER_HOST=localhost rtk pnpm dev:frontend in separate terminals
 - readiness_check: login UI loads and backend /readyz returns 200 on port 3001
 - flows: Sign in with an empty account, create A then B, change default and open a fresh tab. Share a limited movie only with A. Confirm B cannot see it, tabs remain independent, switching stops private playback, upload stays with the starting profile, stale selection recovers and final deletion fails. Check normal and explicit admin views. Create an unowned bot, assign a manager, issue and revoke a key, register OIDC and verify removal ends management access.
 - viewports: desktop 1440x900 and mobile 390x844
@@ -225,6 +225,7 @@ Upstream #188 removed the previous default and system classification. Existing p
 - Task_2 review correction babf823 scopes outgoing sharing to the selected profile, filters bot invitation recipients and keeps the account inbox. Ten focused tests passed and the backend reviewer approved the delta. Full local backend run: 256 passed, one alternate-loopback case deferred to Linux CI.
 - Task_3 review correction 74f4904 keeps a single current dashboard link in the open menu. Five menu tests and frontend typecheck passed.
 - Wave 5 (2026-12-20 09:20 UTC) Task_5 review approved on PR #199. Desktop 1440×900 and mobile 390×844 verified initial creation, default and stale selection, menu, admin mode, limited playback isolation, upload identity, bot management, key revocation and OIDC registration. Screenshots under .playwright-cli/review-*.png. Local workspace lint, typecheck, build and placeholder test:all passed (8 Node, 89 Vitest, 2 proxy and 4 runtime). Linux backend CI passed the previously unavailable socket case.
+- PR follow-up 85676c1, 7e52601 and bc707c8 independently approved. One-time key dialogs verified at both sizes. History and draft recovery tests passed. Signed conditional PUT rejected a second write, stale completion failed and two completions produced one Redis job. Expiring credentials cap staging URL lifetime, but revocation cannot revoke an existing URL. Local backend 261 passed with the same single socket exception. Workspace checks and 106 frontend checks passed.
 
 ## Decision Log
 
@@ -232,6 +233,7 @@ Upstream #188 removed the previous default and system classification. Existing p
 - 2026-12-20 User approved the reviewed plan (“すすめて”).
 - 2026-12-20 Task_3 presentation detail from user: show profile actions in a header account-icon dropdown. Keep the existing selection, admin and upload rules. Check the menu on desktop and mobile. In-scope fixes include narrow header layout and duplicate sibling keys seen in the mobile probe.
 - 2026-12-20 Outgoing invitations are profile actions. Incoming invitations belong to an account until the recipient selects a profile. These were corrections within the approved sharing and navigation scope. Header audit retained quick switching and removed the redundant current-page shortcut.
+- 2026-12-20 PR review follow-up within Tasks 2–4 covers revocation boundaries, upload retries, history initialization and transient refresh failures. Retain the browser upload contract and separate Bot credential authority from browser state.
 
 ## Outcomes & Retrospective
 

@@ -95,3 +95,11 @@
 - Root cause: outgoing checks reused the list of profiles belonging to the recipient account.
 - Fix: scope ordinary outgoing actions to the active sender and keep incoming invitations at account level.
 - Prevention: test both directions with sibling profiles, a different account and explicit administrator mode. Check invitation candidates against the recipient eligibility rule before pagination.
+
+## 2026-12-20: Exercise the first write and failed refresh after switching identity
+
+- Tags: frontend, profiles, storage, revalidation
+- Symptom: a player writing before any history reader mounted could replace earlier entries. A failed refresh could also discard a draft or a one-time key.
+- Root cause: profile changes recreate storage atoms and the loading branches treated a failed background refresh like an initial load.
+- Fix: initialize stored progress before writing and preserve mounted state during transient refresh errors. Clear it on confirmed access loss.
+- Prevention: switch A → B → A before a write without a reader, then test a failed refresh followed by successful membership removal.
