@@ -1,5 +1,5 @@
-import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useSetAtom } from "jotai";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useAtomValue, useSetAtom } from "jotai";
 import { RESET } from "jotai/utils";
 import { LogIn, LogOut } from "lucide-react";
 import { useRef, useState } from "react";
@@ -11,13 +11,10 @@ import {
   PlayerVolumeAtom,
   StopPlayerAtom,
 } from "@/atoms/Player";
-import {
-  selectedAccountIdAtom,
-  selectedProfileIdAtom,
-} from "@/atoms/SelectedAccount";
-import { watchedHistoryAtom } from "@/atoms/WatchedHistory";
+import { restoreLoginAtom, selectionAtom } from "@/atoms/SelectedAccount";
 import { useNotify } from "@/components/Feedback/FeedbackProvider";
 import { Button } from "@/components/ui/button";
+import { useProfiles } from "@/hooks/useProfiles";
 import { authClient } from "@/lib/auth-client";
 
 const AuthButton = () => {
@@ -26,9 +23,10 @@ const AuthButton = () => {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const setSelectedAccount = useSetAtom(selectedAccountIdAtom);
-  const setSelectedProfile = useSetAtom(selectedProfileIdAtom);
-  const setWatchedHistory = useSetAtom(watchedHistoryAtom);
+  const restore = useSetAtom(restoreLoginAtom);
+  const { profile, admin } = useAtomValue(selectionAtom);
+  const { data: profiles } = useProfiles();
+  const active = profiles?.find((row) => row.id === profile);
   const resetPlayerConfig = useSetAtom(PlayerConfigAtom);
   const resetMuted = useSetAtom(PlayerMutedAtom);
   const resetPlaybackRate = useSetAtom(PlayerPlaybackRateAtom);
@@ -47,9 +45,7 @@ const AuthButton = () => {
       const { error } = await authClient.signOut();
       if (error) throw new Error(error.message);
       stopPlayer();
-      setSelectedAccount(null);
-      setSelectedProfile(null);
-      setWatchedHistory({});
+      restore(null);
       resetPlayerConfig(RESET);
       resetMuted(RESET);
       resetPlaybackRate(RESET);
@@ -67,6 +63,19 @@ const AuthButton = () => {
   if (session) {
     return (
       <div className="flex items-center justify-end gap-1">
+        <Link
+          to="/dashboard"
+          className="flex flex-col text-xs max-w-20 sm:max-w-28"
+        >
+          {admin && (
+            <strong className="text-amber-700 dark:text-amber-400">
+              管理モード
+            </strong>
+          )}
+          <span className="truncate" title={active?.username}>
+            {active ? `@${active.username}` : "プロフィール"}
+          </span>
+        </Link>
         <Button
           size="icon"
           variant="ghost"

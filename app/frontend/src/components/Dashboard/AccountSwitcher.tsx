@@ -3,6 +3,7 @@ import type { InferResponseType } from "hono";
 import { useAtom, useAtomValue } from "jotai";
 import { type FC, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
+  adminModeAtom,
   selectedAccountIdAtom,
   selectedProfileIdAtom,
   uploadSelectionLockedAtom,
@@ -24,7 +25,9 @@ export const AccountSwitcher: FC = () => {
   const { data: authSession } = authClient.useSession();
   const sessionUserId = authSession?.user.id;
   const { data: account } = useAccount();
-  const isAdmin = account?.role === "ADMIN";
+  const [adminMode, setAdminMode] = useAtom(adminModeAtom);
+  const canAdmin = account?.role === "ADMIN";
+  const isAdmin = canAdmin && adminMode;
   const { data: accounts } = useAccounts(Boolean(isAdmin));
   const {
     data: profiles,
@@ -82,7 +85,8 @@ export const AccountSwitcher: FC = () => {
 
   useEffect(() => {
     if (account && !isAdmin) {
-      setSelectedAccountId(null);
+      if (adminMode) setAdminMode(false);
+      if (selectedAccountId) setSelectedAccountId(null);
       return;
     }
     if (selectedAccountId && accounts) {
@@ -91,7 +95,15 @@ export const AccountSwitcher: FC = () => {
       );
       if (!accountExists) setSelectedAccountId(null);
     }
-  }, [selectedAccountId, accounts, setSelectedAccountId, isAdmin, account]);
+  }, [
+    selectedAccountId,
+    accounts,
+    setSelectedAccountId,
+    isAdmin,
+    account,
+    adminMode,
+    setAdminMode,
+  ]);
 
   const accountList: Account[] = accounts ?? [];
   const selectedAccount = selectedAccountId
@@ -212,10 +224,25 @@ export const AccountSwitcher: FC = () => {
             {profileList.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profile.name} @{profile.username}
+                {profile.isDefault ? "（既定）" : ""}
               </option>
             ))}
           </select>
         </>
+      )}
+      {selectedProfile && (
+        <ProfileActions
+          key={selectedProfile.id}
+          id={selectedProfile.id}
+          username={selectedProfile.username}
+          isDefault={selectedProfile.isDefault}
+          alternatives={profileList.filter(
+            (row) => row.id !== selectedProfile.id,
+          )}
+          disabled={selectionLocked}
+          accountId={selectedAccountId ?? undefined}
+          refresh={mutateProfiles}
+        />
       )}
       {user && (
         <ProfileVisibilityEditor
@@ -241,7 +268,7 @@ export const AccountSwitcher: FC = () => {
           placeholder="ユーザー名（3〜32文字）"
           value={newUsername}
           onChange={(event) => setNewUsername(event.target.value)}
-          pattern="[A-Za-z0-9_-]{3,32}"
+          pattern={"[A-Za-z0-9_\\-]{3,32}"}
           required
         />
         <button
@@ -253,6 +280,17 @@ export const AccountSwitcher: FC = () => {
         </button>
         {profileError && <p role="alert">{profileError}</p>}
       </form>
+      {canAdmin && (
+        <label className="mt-3 flex gap-2">
+          <input
+            type="checkbox"
+            checked={adminMode}
+            disabled={selectionLocked}
+            onChange={(event) => setAdminMode(event.target.checked)}
+          />
+          管理モード
+        </label>
+      )}
       {isAdmin && (
         <>
           <label htmlFor="account-select" className="account-switcher-label">
@@ -265,7 +303,6 @@ export const AccountSwitcher: FC = () => {
             onChange={(event) => {
               if (selectionLocked) return;
               setSelectedAccountId(event.target.value || null);
-              setSelectedProfileId(null);
             }}
             className="account-switcher-select"
           >
@@ -289,3 +326,122 @@ export const AccountSwitcher: FC = () => {
     </div>
   );
 };
+
+function ProfileActions({
+  id,
+  username,
+  isDefault,
+  alternatives,
+  disabled,
+  accountId,
+  refresh,
+}: {
+  id: string;
+  username: string;
+  isDefault: boolean;
+  alternatives: { id: string; username: string }[];
+  disabled: boolean;
+  accountId?: string;
+  refresh: () => Promise<unknown>;
+}) {
+  const [replacementId, setReplacementId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const save = async (remove: boolean) => {
+    if (disabled || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const route = client.api.v4.users.profiles[":id"];
+      const res = remove
+        ? await route.$delete({
+            param: { id },
+            query: {
+              accountId,
+              replacementId: isDefault ? replacementId : undefined,
+            },
+          })
+        : await route.default.$put({ param: { id }, query: { accountId } });
+      if (!res.ok) {
+        setError(
+          remove
+            ? "削除できませんでした。投稿や既定の設定を確認してください。"
+            : "既定の変更に失敗しました。",
+        );
+        return;
+      }
+      await refresh();
+    } catch {
+      setError("更新結果を確認できませんでした。再読み込みしてください。");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2 my-2 text-sm">
+      {!isDefault && (
+        <button
+          type="button"
+          className="underline"
+          disabled={disabled || busy}
+          onClick={() => void save(false)}
+        >
+          既定にする
+        </button>
+      )}
+      {alternatives.length > 0 &&
+        (confirming ? (
+          <>
+            <p className="break-all">
+              @{username} を削除しますか？ 閲覧権限や招待も削除されます。
+            </p>
+            {isDefault && (
+              <select
+                className="account-switcher-select"
+                aria-label="次の既定プロフィール"
+                value={replacementId}
+                onChange={(event) => setReplacementId(event.target.value)}
+              >
+                <option value="">次の既定を選択</option>
+                {alternatives.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    @{row.username}
+                  </option>
+                ))}
+              </select>
+            )}
+            <div className="flex justify-between">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setConfirming(false);
+                  setError("");
+                }}
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                className="text-red-600 disabled:opacity-50"
+                disabled={disabled || busy || (isDefault && !replacementId)}
+                onClick={() => void save(true)}
+              >
+                削除する
+              </button>
+            </div>
+          </>
+        ) : (
+          <button
+            type="button"
+            disabled={disabled || busy}
+            onClick={() => setConfirming(true)}
+          >
+            プロフィールを削除
+          </button>
+        ))}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}

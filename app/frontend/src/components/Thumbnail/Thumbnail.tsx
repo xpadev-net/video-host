@@ -1,6 +1,6 @@
 import type { FormattedMovie } from "@video-host/backend";
 import { useAtomValue } from "jotai";
-import { watchedHistoryAtom } from "@/atoms/WatchedHistory";
+import { useHistoryAtom } from "@/atoms/WatchedHistory";
 import { ImageWithFallback } from "@/components/ImageWithFallback";
 import { time2str } from "@/libraries/time";
 
@@ -10,7 +10,7 @@ export type ThumbnailProps = {
 };
 
 const Thumbnail = ({ movie, hideMetadata }: ThumbnailProps) => {
-  const history = useAtomValue(watchedHistoryAtom);
+  const history = useAtomValue(useHistoryAtom());
 
   return (
     <div className="relative aspect-video w-full h-full overflow-hidden bg-background rounded-[4px]">

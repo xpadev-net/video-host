@@ -10,6 +10,7 @@ import { createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  adminModeAtom,
   selectedAccountIdAtom,
   selectedProfileIdAtom,
   uploadSelectionLockedAtom,
@@ -66,6 +67,8 @@ describe("profile-independent account navigation", () => {
         <AccountSwitcher />
       </Provider>,
     );
+    expect(screen.queryByRole("link")).toBeNull();
+    fireEvent.click(screen.getByLabelText("管理モード"));
     expect(
       screen.getByRole("link", { name: "アカウント管理" }).getAttribute("href"),
     ).toBe("/dashboard/admin/accounts");
@@ -131,6 +134,7 @@ describe("profile-independent account navigation", () => {
     mocks.profiles = [{ id: "profile-a", name: "A", username: "aaa" }];
     const store = createStore();
     store.set(selectedProfileIdAtom, "profile-a");
+    store.set(adminModeAtom, true);
     store.set(uploadSelectionLockedAtom, true);
     render(
       <Provider store={store}>

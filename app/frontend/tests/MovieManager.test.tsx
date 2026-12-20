@@ -28,8 +28,7 @@ vi.mock("@/components/Feedback/FeedbackProvider", () => ({
   useNotify: () => mocks.notify,
 }));
 vi.mock("@/lib/client", () => ({
-  getSelectedProfileId: () =>
-    JSON.parse(localStorage.getItem("dashboard-selected-profile") ?? "null"),
+  getSelectedProfileId: () => "profile-b",
   client: {
     api: {
       v4: {

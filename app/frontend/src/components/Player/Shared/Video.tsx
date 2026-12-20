@@ -22,7 +22,7 @@ import {
 } from "@/atoms/Player";
 import {
   MAX_WATCHED_HISTORY_ENTRIES,
-  watchedHistoryAtom,
+  useHistoryAtom,
 } from "@/atoms/WatchedHistory";
 import { findNext } from "@/components/Player/utils/findPrevNext";
 import { isApiUrl } from "@/lib/api-origin";
@@ -44,7 +44,7 @@ const Video = ({ className, videoRef, movie }: props) => {
   const playbackRate = useAtomValue(PlayerPlaybackRateAtom);
   const [configVolume, setConfigVolume] = useAtom(PlayerVolumeAtom);
   const [configMuted, setConfigMuted] = useAtom(PlayerMutedAtom);
-  const setWatchedHistory = useSetAtom(watchedHistoryAtom);
+  const setWatchedHistory = useSetAtom(useHistoryAtom());
   const setHls = useSetAtom(HlsRefAtom);
   const setAudioTracks = useSetAtom(AudioTracksAtom);
   const setAudioTrackId = useSetAtom(AudioTrackIdAtom);

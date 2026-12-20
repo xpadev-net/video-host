@@ -1,35 +1,25 @@
 import type { AppRouter } from "@video-host/backend";
 import { hc } from "hono/client";
+import { getDefaultStore } from "jotai";
+import {
+  selectedAccountIdAtom,
+  selectedProfileIdAtom,
+  selectionAtom,
+} from "@/atoms/SelectedAccount";
 import { ApiEndpoint } from "@/contexts/env";
 
-export const getSelectedProfileId = (): string | null => {
-  if (typeof window === "undefined") return null;
-  try {
-    const storedProfile = window.localStorage.getItem(
-      "dashboard-selected-profile",
-    );
-    if (!storedProfile) return null;
-    const profileId: unknown = JSON.parse(storedProfile);
-    return typeof profileId === "string" ? profileId : null;
-  } catch {
-    return null;
-  }
-};
-
-export const getSelectedAccountId = (): string | null => {
-  if (typeof window === "undefined") return null;
-  try {
-    const value: unknown = JSON.parse(
-      window.localStorage.getItem("dashboard-selected-account") ?? "null",
-    );
-    return typeof value === "string" ? value : null;
-  } catch {
-    return null;
-  }
-};
+export const getSelectedProfileId = () =>
+  getDefaultStore().get(selectedProfileIdAtom);
+export const getSelectedAccountId = () =>
+  getDefaultStore().get(selectedAccountIdAtom);
 
 const customFetch = (input: RequestInfo | URL, requestInit?: RequestInit) => {
   const headers = new Headers(requestInit?.headers);
+  if (
+    getDefaultStore().get(selectionAtom).admin &&
+    !headers.has("X-Admin-Mode")
+  )
+    headers.set("X-Admin-Mode", "true");
   if (headers.has("X-Profile-Id")) {
     if (!headers.get("X-Profile-Id")) headers.delete("X-Profile-Id");
   } else {

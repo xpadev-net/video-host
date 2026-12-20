@@ -1,9 +1,10 @@
+import { atom, useAtomValue } from "jotai";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
-
 import type {
   WatchedHistory,
   WatchedHistoryEntry,
 } from "@/@types/WatchedHistory";
+import { selectionAtom } from "./SelectedAccount";
 
 export const MAX_WATCHED_HISTORY_ENTRIES = 200;
 
@@ -136,10 +137,14 @@ watchedHistoryStorage.subscribe = (key, callback) => {
   }
 };
 
-const watchedHistoryAtom = atomWithStorage<WatchedHistory>(
-  "WatchedHistory",
-  {},
-  watchedHistoryStorage,
-);
-
-export { normalizeWatchedHistory, watchedHistoryAtom };
+// Bind writes (including delayed player cleanup) to the original profile.
+export const historyForSelectionAtom = atom((get) => {
+  const { profile, admin } = get(selectionAtom);
+  return atomWithStorage<WatchedHistory>(
+    `WatchedHistory:${JSON.stringify([profile, admin])}`,
+    {},
+    watchedHistoryStorage,
+  );
+});
+export const useHistoryAtom = () => useAtomValue(historyForSelectionAtom);
+export { normalizeWatchedHistory };

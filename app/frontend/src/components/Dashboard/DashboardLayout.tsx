@@ -1,6 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useAtomValue } from "jotai";
 import { Film, House, Inbox, Library, ListVideo, Users } from "lucide-react";
 import type { FC, ReactNode } from "react";
+import { adminModeAtom } from "@/atoms/SelectedAccount";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
 import { useAccount } from "@/hooks/useAccount";
 import { AccountSwitcher } from "./AccountSwitcher";
@@ -30,7 +32,11 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({ children }) => {
     select: (state) => state.location.pathname,
   });
   const { data: user, isLoading } = useAccount();
-  const isAdmin = user && "role" in user && user.role === "ADMIN";
+  const isAdmin =
+    useAtomValue(adminModeAtom) &&
+    user &&
+    "role" in user &&
+    user.role === "ADMIN";
 
   if (isLoading) return <DashboardLoading />;
   if (!user) {

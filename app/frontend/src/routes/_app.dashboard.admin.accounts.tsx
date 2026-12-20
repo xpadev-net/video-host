@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useAtomValue } from "jotai";
 import { type FormEvent, useState } from "react";
+import { adminModeAtom } from "@/atoms/SelectedAccount";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
 import { useConfirm, useNotify } from "@/components/Feedback/FeedbackProvider";
 import { useAccount } from "@/hooks/useAccount";
@@ -20,7 +22,8 @@ interface Account {
 
 function AccountsPage() {
   const { data: user, isLoading: isUserLoading } = useAccount();
-  const { data: accounts, mutate } = useAccounts();
+  const admin = useAtomValue(adminModeAtom);
+  const { data: accounts, mutate } = useAccounts(admin);
   const confirm = useConfirm();
   const notify = useNotify();
   const [username, setUsername] = useState("");
@@ -82,6 +85,7 @@ function AccountsPage() {
   };
 
   if (isUserLoading) return <DashboardLoading />;
+  if (!admin) return <div>管理モードを有効にしてください。</div>;
   if (!user || !("role" in user) || user.role !== "ADMIN")
     return <div>管理者権限が必要です</div>;
 

@@ -10,7 +10,7 @@ import { ProfileSelectionGate } from "@/components/ProfileSelectionGate";
 const mocks = vi.hoisted(() => ({
   session: true,
   pending: false,
-  profiles: [{ id: "profile-a" }],
+  profiles: [{ id: "profile-a" }] as { id: string; isDefault?: boolean }[],
   error: false,
   loading: false,
   pathname: "/",
@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 function setup(profileId: string | null = null, uploadActive = false) {
   const store = createStore();
-  store.set(selectedProfileIdAtom, profileId);
+  if (profileId) store.set(selectedProfileIdAtom, profileId);
   store.set(uploadSelectionLockedAtom, uploadActive);
   render(
     <Provider store={store}>
@@ -66,7 +66,12 @@ function setup(profileId: string | null = null, uploadActive = false) {
   return store;
 }
 describe("explicit device profile selection", () => {
-  it("requires choosing a profile even when there is only one", () => {
+  it("selects the marked default only on fresh entry", () => {
+    mocks.profiles = [{ id: "other" }, { id: "profile-a", isDefault: true }];
+    expect(setup().get(selectedProfileIdAtom)).toBe("profile-a");
+    expect(screen.getByText("コンテンツ")).toBeTruthy();
+  });
+  it("requires choosing a profile if no default is returned", () => {
     const store = setup();
     expect(
       screen.getByRole("heading", { name: "利用するプロフィールを選択" }),
@@ -81,6 +86,7 @@ describe("explicit device profile selection", () => {
     expect(screen.getByText("コンテンツ")).toBeTruthy();
   });
   it("clears deleted or foreign profiles only after refreshing", async () => {
+    mocks.profiles = [{ id: "profile-a", isDefault: true }];
     const store = setup("deleted-profile");
     expect(store.get(selectedProfileIdAtom)).toBe("deleted-profile");
     await waitFor(() => expect(store.get(selectedProfileIdAtom)).toBeNull());
