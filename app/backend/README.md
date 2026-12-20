@@ -37,34 +37,27 @@ Email/password signup requires name, a valid email address and an 8–128 charac
 
 ## Accounts and profiles
 
-An account owns any number of profiles up to the configured profile limit.
-`AuthUser` is the common account model: it holds the account role, optional
-login email, credentials and sessions. `User` stores a profile, linked directly
-by its required `accountId`. There is no system/user classification or separate
-subaccount membership table. Every profile has the same visibility and content
-ownership rules. There is no default profile. Accounts may have zero profiles; authentication
-does not automatically create or select one. Each device explicitly selects a
-profile and remembers that selection. Missing or invalid selections show the
-profile picker, or the profile creation form when the account has none.
+Each `AuthUser` owns human profiles and the server role. A first login with no profiles requires creating one. The first profile becomes the default and there is no count limit. In `/api/v4/users/profiles`, GET lists profiles with `isDefault`, POST adds one, PUT `/:id/default` changes the default and DELETE `/:id` removes an empty profile. Removing the default requires another owned profile in the `replacementId` query parameter. The last profile and profiles owning content cannot be removed.
 
-Administrators manage all accounts at `/api/v4/accounts` and can select an
-account with `X-Account-Id`; `X-Profile-Id` must identify a profile belonging to
-that account. Requests always use the authenticated account's permissions.
-`/api/v4/accounts/me` returns that account independently of profile selection.
-Profile-dependent protected APIs return 409 when `X-Profile-Id` is missing;
-invalid or foreign selections return 403. Public reads remain available without
-a selected profile and follow anonymous visibility rules.
-`/api/v4/users/profiles` lists or creates profiles for the signed-in account;
-an administrator can supply `accountId` to manage another account's profiles.
-Creating an account from administration creates its first profile atomically;
-login credentials are optional. Account deletion is blocked while its profiles
-own content and cannot delete the signed-in account.
+The browser selects a profile per tab. Protected content requests require `X-Profile-Id` (409 if missing, 403 for invalid ownership). Anonymous public reads remain available. Selection and account endpoints work without a profile. `GET /api/v4/accounts/me` reports the real server role. Administrators must send `X-Admin-Mode: true` for elevated access, including managing accounts and using `X-Account-Id` to delegate to another account. Otherwise ordinary profile visibility and ownership apply. The administrator account endpoint can still create credentialless accounts and their first profile together.
 
-The schema migration keeps fresh database initialization through
-`pnpm -F @video-host/backend exec prisma migrate deploy` and the container
-entrypoint aligned with this model. It includes no existing-data backfill or
-compatibility layer; existing populated databases are outside this change's
-scope. Use a new disposable database to validate the complete migration history.
+For an upgrade from `20261108000000_unify_accounts_and_profiles`, pause writes, stop old replicas, back up MySQL and apply `pnpm -F @video-host/backend exec prisma migrate deploy`. Check that each populated account has a default before deploying the new clients and restoring traffic. Existing profiles remain HUMAN and the first by creation time then ID becomes the default. Empty accounts stay in onboarding. Restore the backup with the previous application if migration fails. The older unification migration itself supports fresh initialization only.
+
+## Bot management and API access
+
+Use the dashboard or `/api/v4/bots` with a browser session. Administrators in admin mode create bots and assign or remove managers. A BOT has no owning account and can have zero managers. Managers can list and revoke credentials and issue new ones, which lets them act as the bot within granted scopes. Their personal profiles gain no implicit viewing rights. Removing a manager invalidates credentials they issued for that bot. Deleting an account removes all credentials it issued. Previously delivered data and signed playback URLs may remain usable until playback expiry.
+
+POST `/api/v4/bots/:botId/credentials` with a name, `kind` (API_KEY or OIDC), a future ISO UTC `expiresAt`, and a nonempty `scopes` array. Copy the API key from this response once and keep it in secret storage. Only its SHA-256 digest is stored. Revoke with DELETE `/api/v4/bots/:botId/credentials/:id`. Send the key or workload token over HTTPS as `Authorization: Bearer <token>`, without cookies, selection headers or admin mode. Grants are limited by bot ownership and sharing.
+
+- `movie:read` permits GET /api/v4/movies and GET /api/v4/movies/:id.
+- `movie:upload` permits POST /api/v4/upload/init, /api/v4/upload/:movieId/url and /api/v4/upload/:movieId/complete. Use the returned signed PUT URL with `If-None-Match: *` and the declared byte length. Echo the latest returned `key` in `X-Upload-Key` on completion.
+- `movie:update` permits PATCH /api/v4/movies/:id and returns 204.
+
+Bot uploads require an S3 service that verifies signed conditional PUTs and rejects an overwrite with HTTP 412. Verify this before enabling bots. The URL expires within five minutes, capped by credential and token expiry. Revocation blocks further API calls but a previously issued URL can still create the staging object while the key is absent until URL expiry. Configure lifecycle cleanup for abandoned temporary files with enough retention for queued work.
+
+After a timeout or server error retry completion with the same key within 24 hours of the transition to PROCESSING. A retry repairs a missing queue submission. Redis atomically queues and records each movie/key pair for 48 hours. Preserve queue data and markers with persistence and a no-eviction policy. Beyond the retry window inspect the queue, processing claims and worker outcomes before manual recovery.
+
+For workload OIDC set all three backend values or leave all empty to disable. Set `BOT_OIDC_ISSUER_URL` to the exact trusted HTTPS issuer, `BOT_OIDC_JWKS_URL` to its HTTPS public key set and `BOT_OIDC_AUDIENCE` to a dedicated audience distinct from the login client ID. Configure the corresponding lowercase hyphenated keys in the production overlay. Register the exact case-sensitive `subject` when issuing the credential. Revoke a previous registration before reusing that identity. Use RS256 or ES256 signed tokens with a single string audience and a lifetime of at most 600 seconds including mandatory iat and exp claims. Mint a fresh token after registration. The iat second must be strictly later than the credential creation second, including after re-registering the same subject.
 
 ## Schema and search behavior
 
@@ -97,7 +90,7 @@ Explicit linking requires an existing authenticated session and verifies the ini
 
 ## Security boundaries
 
-Application POST/PUT/PATCH/DELETE routes require an exact trusted Origin in addition to a valid cookie session. Non-browser clients must send the configured trusted Origin and a cookie; legacy JWT bearer access has been removed. Better Auth validates its own routes. FFmpeg callbacks and VOD mappings bypass browser auth only because their routes still require independent secrets. VOD playback URLs returned by the API carry a short-lived HMAC token (`/vod/<token>/<s3Key>/master.m3u8`, bound to that key and signed with `VOD_INTERNAL_SECRET`, valid for 6–7 hours); the mapping endpoint rejects requests without a valid token, so knowing an `s3Key` is not enough to stream a PRIVATE or LIMITED movie. Existing stored `contentUrl` values need no migration: the token is added when the API serves them. Tokens are issued only in responses that already passed the visibility checks. `VOD_INTERNAL_SECRET` must be at least 32 random characters in production (it keys the HMAC and tokens appear in public URLs). Cached nginx mappings/manifests expire after 60 s, which bounds how long a cached response can outlive its token. Rolling out this change: old pods hand out unsigned URLs and do not understand tokenized ones, so briefly set `VOD_ALLOW_UNSIGNED=true` (k8s config key `vod-allow-unsigned`) while old and new pods coexist, then remove it.
+Application POST/PUT/PATCH/DELETE routes require an exact trusted Origin in addition to a valid cookie session. Except for scoped bot requests, non-browser clients must send the configured trusted Origin and a cookie; legacy JWT bearer access has been removed. Better Auth validates its own routes. FFmpeg callbacks and VOD mappings bypass browser auth only because their routes still require independent secrets. VOD playback URLs returned by the API carry a short-lived HMAC token (`/vod/<token>/<s3Key>/master.m3u8`, bound to that key and signed with `VOD_INTERNAL_SECRET`, valid for 6–7 hours); the mapping endpoint rejects requests without a valid token, so knowing an `s3Key` is not enough to stream a PRIVATE or LIMITED movie. Existing stored `contentUrl` values need no migration: the token is added when the API serves them. Tokens are issued only in responses that already passed the visibility checks. `VOD_INTERNAL_SECRET` must be at least 32 random characters in production (it keys the HMAC and tokens appear in public URLs). Cached nginx mappings/manifests expire after 60 s, which bounds how long a cached response can outlive its token. Rolling out this change: old pods hand out unsigned URLs and do not understand tokenized ones, so briefly set `VOD_ALLOW_UNSIGNED=true` (k8s config key `vod-allow-unsigned`) while old and new pods coexist, then remove it.
 
 Auth sessions are stored in MySQL, cookie caching is disabled, and logout revokes the database session. Browser JavaScript cannot read the session cookie. Rate-limit data is shared in the database across replicas. See the migration guide for proxy/IP trust and deployment verification requirements. Never expose database/storage credentials through VITE_ variables.
 

@@ -4,10 +4,16 @@ import type { User } from "@/@types/account";
 import type { Env } from "@/@types/hono";
 
 const database = vi.hoisted(() => ({
-  authUser: { findMany: vi.fn(), create: vi.fn(), delete: vi.fn() },
+  $queryRaw: vi.fn(),
+  authUser: {
+    update: vi.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
+    delete: vi.fn(),
+  },
   user: {
     findMany: vi.fn(),
-    count: vi.fn(),
+    findUnique: vi.fn(),
     create: vi.fn(),
     deleteMany: vi.fn(),
   },
@@ -85,6 +91,10 @@ describe("accounts and profiles", () => {
         )
       ).status,
     ).toBe(200);
+    expect(database.authUser.update).toHaveBeenCalledWith({
+      where: { id: "account" },
+      data: { defaultProfileId: "profile" },
+    });
     expect(database.authUser.create.mock.calls[0][0].data).toMatchObject({
       name: "Shared",
       profiles: { create: { name: "Shared", username: "shared" } },
@@ -103,7 +113,7 @@ describe("accounts and profiles", () => {
     expect(database.user.create).not.toHaveBeenCalled();
   });
   it("creates every profile with the same direct account relation", async () => {
-    database.user.count.mockResolvedValue(0);
+    database.$queryRaw.mockResolvedValue([{ defaultProfileId: null }]);
     database.user.create.mockResolvedValue({
       id: "new",
       name: "Profile",
@@ -121,6 +131,45 @@ describe("accounts and profiles", () => {
     expect(database.user.create).toHaveBeenCalledWith({
       data: { name: "Profile", username: "profile", accountId: "own-account" },
     });
+  });
+  it("rejects foreign defaults and invalid replacements before mutation", async () => {
+    database.$queryRaw.mockResolvedValue([{ defaultProfileId: "only" }]);
+    database.user.findUnique.mockImplementation(({ where }) =>
+      where.id === "only" ? { id: "only" } : null,
+    );
+    expect(
+      (await app().request("/profiles/foreign/default", { method: "PUT" }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await app().request("/profiles/only", { method: "DELETE" })).status,
+    ).toBe(400);
+    expect(
+      (
+        await app().request("/profiles/only?replacementId=only", {
+          method: "DELETE",
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app().request("/profiles/only?replacementId=foreign", {
+          method: "DELETE",
+        })
+      ).status,
+    ).toBe(403);
+    expect(database.authUser.update).not.toHaveBeenCalled();
+  });
+  it("rejects a case variant of the authenticated account ID", async () => {
+    database.$queryRaw.mockResolvedValue([{ id: "own-account" }]);
+    expect(
+      (
+        await app("ADMIN").request("/accounts/OWN-ACCOUNT", {
+          method: "DELETE",
+        })
+      ).status,
+    ).toBe(400);
+    expect(database.user.deleteMany).not.toHaveBeenCalled();
   });
   it("prevents deleting the authenticated account", async () => {
     expect(

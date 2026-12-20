@@ -96,6 +96,24 @@ spec:
                   name: backend-config
                   key: oidc-enabled
                   optional: true
+            - name: BOT_OIDC_ISSUER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-config
+                  key: bot-oidc-issuer-url
+                  optional: true
+            - name: BOT_OIDC_JWKS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-config
+                  key: bot-oidc-jwks-url
+                  optional: true
+            - name: BOT_OIDC_AUDIENCE
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-config
+                  key: bot-oidc-audience
+                  optional: true
             - name: OIDC_ISSUER_URL
               valueFrom:
                 configMapKeyRef:

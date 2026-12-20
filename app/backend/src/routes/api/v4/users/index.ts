@@ -23,10 +23,8 @@ export const usersRoute = app
     const { page, limit, query } = c.req.valid("query");
     const user = c.get("user");
 
-    // The user search feeds viewer invitations and must not leak non-public
-    // profiles: only PUBLIC profiles are
-    // searchable, plus the requester's own profiles and everything for admins.
-    const conditions: Prisma.UserWhereInput[] = [];
+    // Only human profiles can receive invitations. Apply before counting or paging.
+    const conditions: Prisma.UserWhereInput[] = [{ kind: "HUMAN" }];
     if (query) {
       conditions.push({
         OR: [{ username: { contains: query } }, { name: { contains: query } }],
@@ -39,8 +37,7 @@ export const usersRoute = app
         OR: [{ visibility: "PUBLIC" }, { id: user.id }],
       });
     }
-    const where: Prisma.UserWhereInput =
-      conditions.length > 0 ? { AND: conditions } : {};
+    const where: Prisma.UserWhereInput = { AND: conditions };
 
     const totalCount = await prisma.user.count({ where });
 

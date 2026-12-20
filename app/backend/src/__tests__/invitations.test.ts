@@ -26,6 +26,7 @@ import { invitationsRoute } from "../routes/api/v4/invitations";
 import { usersRoute } from "../routes/api/v4/users";
 
 const person = (id: string, role: User["role"] = "USER"): User => ({
+  kind: "HUMAN",
   id,
   name: id,
   username: id,
@@ -45,7 +46,7 @@ const inviteeAccountId = "auth-invitee";
 function appFor(actor?: User, authUserId?: string) {
   const app = new Hono<Env>();
   app.use("*", async (c, next) => {
-    if (actor) {
+    if (actor?.accountId) {
       c.set("user", actor);
       c.set("account", {
         id: actor.accountId,
@@ -102,6 +103,18 @@ describe("invitation creation", () => {
     expect(database.accessInvitation.create).not.toHaveBeenCalled();
   });
 
+  it("rejects bot recipients without forwarding invitations to managers", async () => {
+    database.user.findUnique.mockResolvedValue({
+      kind: "BOT",
+      accountId: null,
+    });
+    const response = await appFor(inviter, "auth-inviter").request(
+      "/invitations",
+      json({ targetType: "MOVIE", targetId: "m1", inviteeUserId: "bot" }),
+    );
+    expect(response.status).toBe(400);
+    expect(database.accessInvitation.create).not.toHaveBeenCalled();
+  });
   it("rejects inviting your own account", async () => {
     database.user.findUnique.mockResolvedValue({
       ...inviter,
@@ -211,7 +224,78 @@ describe("invitation acceptance", () => {
   });
 });
 
+describe("outgoing invitation scope", () => {
+  it.each(["USER", "ADMIN"] as const)(
+    "uses the permitted profiles for %s",
+    async (role) => {
+      const other = { ...person("sibling"), accountId: inviter.accountId };
+      const app = appFor({ ...inviter, role }, "auth-inviter");
+      database.user.findMany.mockResolvedValue([inviter, other]);
+      database.user.findUnique
+        .mockResolvedValueOnce(person("recipient"))
+        .mockResolvedValueOnce(other);
+      database.accessInvitation.findMany.mockResolvedValue([]);
+      const pending = {
+        inviterId: other.id,
+        status: "PENDING",
+        createdAt: new Date(),
+      };
+      database.accessInvitation.findUnique.mockResolvedValue(pending);
+      database.accessInvitation.create.mockResolvedValue(pending);
+      const expected = role === "ADMIN" ? 200 : 403;
+      const response = await app.request(
+        "/invitations",
+        json({
+          targetType: "PROFILE",
+          targetId: other.id,
+          inviteeUserId: "recipient",
+        }),
+      );
+      expect(response.status).toBe(expected);
+      expect((await app.request("/invitations")).status).toBe(200);
+      expect(database.accessInvitation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { inviteeAuthUserId: "auth-inviter" },
+        }),
+      );
+      expect(database.accessInvitation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            inviterId: {
+              in: role === "ADMIN" ? [inviter.id, other.id] : [inviter.id],
+            },
+          },
+        }),
+      );
+      expect(
+        (await app.request("/invitations/sent", { method: "DELETE" })).status,
+      ).toBe(expected);
+      if (role === "USER") {
+        expect(database.accessInvitation.create).not.toHaveBeenCalled();
+        expect(database.accessInvitation.delete).not.toHaveBeenCalled();
+      }
+    },
+  );
+});
+
 describe("user search", () => {
+  it.each(["USER", "ADMIN"] as const)(
+    "filters bots from both count and results for %s",
+    async (role) => {
+      database.user.count.mockResolvedValue(0);
+      database.user.findMany.mockResolvedValue([]);
+      const response = await appFor(
+        { ...inviter, role },
+        "auth-inviter",
+      ).request("/users");
+      expect(response.status).toBe(200);
+      const where = { AND: expect.arrayContaining([{ kind: "HUMAN" }]) };
+      expect(database.user.count).toHaveBeenCalledWith({ where });
+      expect(database.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where }),
+      );
+    },
+  );
   it("filters the user list to PUBLIC profiles for non-admins", async () => {
     database.user.count.mockResolvedValue(0);
     database.user.findMany.mockResolvedValue([]);
@@ -221,6 +305,7 @@ describe("user search", () => {
       expect.objectContaining({
         where: {
           AND: [
+            { kind: "HUMAN" },
             {
               OR: [
                 { username: { contains: "al" } },

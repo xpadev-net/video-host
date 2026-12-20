@@ -108,6 +108,21 @@ export const BackendEnvSchema = z.object({
   SIGNUP_ENABLED: flag(false),
   SIGNUP_CODE: z.string().optional(),
   PASSWORD_AUTH_ENABLED: flag(true),
+  BOT_OIDC_ISSUER_URL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
+  BOT_OIDC_JWKS_URL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
+  BOT_OIDC_AUDIENCE: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
   OIDC_ENABLED: flag(false),
   OIDC_ISSUER_URL: z
     .union([z.url(), z.literal("")])
@@ -189,6 +204,22 @@ export const EnvSchema = z.preprocess(
   BackendEnvSchema.superRefine((env, ctx) => {
     const issue = (message: string) =>
       ctx.addIssue({ code: "custom", message });
+    if (
+      env.BOT_OIDC_ISSUER_URL ||
+      env.BOT_OIDC_JWKS_URL ||
+      env.BOT_OIDC_AUDIENCE
+    ) {
+      const https = z.url({ protocol: /^https$/ }).max(512);
+      if (
+        !https.safeParse(env.BOT_OIDC_ISSUER_URL).success ||
+        !https.safeParse(env.BOT_OIDC_JWKS_URL).success ||
+        !env.BOT_OIDC_AUDIENCE ||
+        env.BOT_OIDC_AUDIENCE === env.OIDC_CLIENT_ID
+      )
+        issue(
+          "Bot OIDC requires HTTPS issuer and JWKS URLs and a dedicated audience",
+        );
+    }
     if (env.NODE_ENV === "production") {
       if (env.AUTH_TRUSTED_PROXY_CIDRS.length === 0)
         issue(
@@ -307,6 +338,9 @@ export const {
   SIGNUP_ENABLED,
   SIGNUP_CODE,
   PASSWORD_AUTH_ENABLED,
+  BOT_OIDC_ISSUER_URL,
+  BOT_OIDC_JWKS_URL,
+  BOT_OIDC_AUDIENCE,
   OIDC_ENABLED,
   OIDC_ISSUER_URL,
   OIDC_CLIENT_ID,

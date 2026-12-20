@@ -13,6 +13,7 @@ export const handleCors = (app: HonoApp) => {
         "Authorization",
         "Content-Type",
         "X-Profile-Id",
+        "X-Admin-Mode",
         "X-Account-Id",
       ],
     }),

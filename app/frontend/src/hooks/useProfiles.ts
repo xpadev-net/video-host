@@ -22,6 +22,6 @@ export const useProfiles = () => {
       const result = await response.json();
       return result.data;
     },
-    { revalidateOnFocus: false },
+    { revalidateOnFocus: true },
   );
 };

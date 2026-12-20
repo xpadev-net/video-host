@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import {
   selectedAccountIdAtom,
   selectedProfileIdAtom,
+  selectionAtom,
   uploadSelectionLockedAtom,
 } from "@/atoms/SelectedAccount";
 import { AccountSwitcher } from "@/components/Dashboard/AccountSwitcher";
@@ -16,6 +17,7 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
   const [profileId, setProfileId] = useAtom(selectedProfileIdAtom);
   const [accountId] = useAtom(selectedAccountIdAtom);
   const selectionLocked = useAtomValue(uploadSelectionLockedAtom);
+  const { choose } = useAtomValue(selectionAtom);
   const accountRef = useRef(accountId);
   useLayoutEffect(() => {
     accountRef.current = accountId;
@@ -30,6 +32,29 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
     profileId && profiles?.some((profile) => profile.id === profileId),
   );
 
+  const first = profiles?.find((profile) => profile.isDefault)?.id;
+  useEffect(() => {
+    if (
+      sessionId &&
+      !selectionLocked &&
+      !isLoading &&
+      !hasLoadError &&
+      !choose &&
+      !profileId &&
+      first
+    )
+      setProfileId(first);
+  }, [
+    sessionId,
+    selectionLocked,
+    isLoading,
+    hasLoadError,
+    choose,
+    profileId,
+    first,
+    setProfileId,
+  ]);
+
   useEffect(() => {
     if (
       selectionLocked ||
@@ -41,7 +66,7 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
     )
       return;
     let cancelled = false;
-    // A storage event may select a profile created in another tab. Cached
+    // A profile can be created or deleted in another tab. Cached
     // absence is not proof that the profile was deleted or belongs elsewhere.
     void mutate()
       .then((refreshed) => {
@@ -83,6 +108,9 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
   if (selectionLocked) return children;
   // Account administration does not require assuming a profile identity.
   if (pathname === "/dashboard/admin/accounts") return children;
+  // SWR keeps the last membership on a failed background refresh. Keep
+  // unsaved edits mounted until a successful refresh removes this profile.
+  if (valid) return children;
   if (isLoading || (!profiles && !error))
     return (
       <p role="status" className="p-6">
@@ -99,7 +127,6 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
         <AccountSwitcher />
       </section>
     );
-  if (valid) return children;
   return (
     <section
       className="mx-auto w-full max-w-lg p-6"
@@ -110,7 +137,7 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
       </h1>
       <p className="mb-4">
         {profiles?.length
-          ? "この端末で利用するプロフィールを選択してください。"
+          ? "このタブで利用するプロフィールを選択してください。"
           : "プロフィールを作成して利用を開始してください。"}
       </p>
       <AccountSwitcher />

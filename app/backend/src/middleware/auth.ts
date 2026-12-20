@@ -4,6 +4,7 @@ import type { Env, HonoApp } from "@/@types/hono";
 import { AUTH_TRUSTED_ORIGINS, PUBLIC_ENDPOINTS } from "@/env";
 import { auth } from "@/lib/auth";
 import { isPathWithin, isTrustedMutationOrigin } from "@/lib/auth-policy";
+import { authenticateBot } from "@/lib/bot-auth";
 import { prisma } from "@/lib/prisma";
 import { forbidden, unauthorized } from "@/utils/response";
 
@@ -27,6 +28,14 @@ export const authMiddleware = createMiddleware<Env>(async (c, next) => {
     return;
   }
 
+  if (c.req.raw.headers.has("authorization")) {
+    const bot = await authenticateBot(c.req.raw.headers, c.req.method, path);
+    c.set("user", bot.user);
+    c.set("botExpiresAt", bot.expiresAt);
+    c.header("Cache-Control", "private, no-store");
+    await next();
+    return;
+  }
   if (!["GET", "HEAD"].includes(c.req.method)) {
     // CORS alone does not prevent simple cross-site form submissions. Every
     // browser mutation must carry an exact configured trusted Origin.
@@ -50,10 +59,17 @@ export const authMiddleware = createMiddleware<Env>(async (c, next) => {
       select: { id: true, name: true, role: true },
     });
     if (!account) unauthorized("Account not found");
+    const admin = c.req.header("x-admin-mode") === "true";
+    if (admin && account.role !== "ADMIN") forbidden("Admin access required");
     const requestedAccountId = c.req.header("x-account-id") || account.id;
-    if (requestedAccountId !== account.id && account.role !== "ADMIN")
+    if (requestedAccountId !== account.id && !admin)
       forbidden("Admin access required");
-    c.set("account", account);
+    c.set(
+      "account",
+      admin || path === "/api/v4/accounts/me"
+        ? account
+        : { ...account, role: "USER" },
+    );
     c.set("authUserId", account.id);
     c.set("accountId", requestedAccountId);
     const requestedProfileId = c.req.header("x-profile-id");
@@ -64,9 +80,9 @@ export const authMiddleware = createMiddleware<Env>(async (c, next) => {
       const profile = await prisma.user.findUnique({
         where: { id: requestedProfileId },
       });
-      if (!profile || profile.accountId !== requestedAccountId)
+      if (profile?.kind !== "HUMAN" || profile.accountId !== requestedAccountId)
         forbidden("Profile does not belong to your account");
-      c.set("user", { ...profile, role: account.role });
+      c.set("user", { ...profile, role: admin ? "ADMIN" : "USER" });
     }
     if (
       !c.get("user") &&
@@ -115,6 +131,7 @@ function isPublicEndpoint(path: string): boolean {
 
 function isAccountEndpoint(path: string): boolean {
   return (
+    isPathWithin(path, "/api/v4/bots") ||
     isPathWithin(path, "/api/v4/accounts") ||
     isPathWithin(path, "/api/v4/users/profiles")
   );

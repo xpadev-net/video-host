@@ -14,6 +14,7 @@ vi.mock("@/lib/redis", () => redis);
 import { progressRoute } from "../routes/api/v4/progress";
 
 const person = (id: string): User => ({
+  kind: "HUMAN",
   id,
   name: id,
   username: id,

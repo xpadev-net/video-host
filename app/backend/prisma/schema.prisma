@@ -37,24 +37,70 @@ enum InvitationTargetType {
   PROFILE
 }
 
+enum ProfileKind {
+  HUMAN
+  BOT
+}
+
+enum BotCredentialKind {
+  API_KEY
+  OIDC
+}
+
+model BotManager {
+  botId     String
+  accountId String
+  bot       User     @relation(fields: [botId], references: [id], onDelete: Cascade)
+  account   AuthUser @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@id([botId, accountId])
+  @@index([accountId])
+}
+
+model BotCredential {
+  id             String            @id @default(uuid())
+  name           String
+  botId          String
+  bot            User              @relation(fields: [botId], references: [id], onDelete: Cascade)
+  issuedById     String
+  issuedBy       AuthUser          @relation(fields: [issuedById], references: [id], onDelete: Cascade)
+  kind           BotCredentialKind
+  keyDigest      String?           @unique @db.Char(64)
+  issuer         String?           @db.VarChar(512)
+  subject        String?           @db.VarChar(512)
+  // Digest of the exact issuer/subject pair. Null for API keys and revoked bindings.
+  identityDigest String?           @unique @db.Char(64)
+  scopes         Json
+  createdAt      DateTime          @default(now())
+  expiresAt      DateTime
+  revokedAt      DateTime?
+
+  @@index([botId, issuedById])
+  @@index([issuedById])
+}
+
 model User {
-  id                String        @id @default(uuid())
-  name              String
-  username          String        @unique
-  accountId         String
-  account           AuthUser      @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  avatarUrl         String?       @db.Text
-  visibility        Visibility    @default(PUBLIC)
-  series            Series[]
-  movies            Movie[]
-  externalId        String?       @unique @db.VarChar(512)
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
-  playlists         Playlist[]
-  viewableMovies    MovieViewer[]
-  profileViewers    ProfileViewer[] @relation("ProfileViewer_profile")
-  viewableProfiles  ProfileViewer[] @relation("ProfileViewer_user")
-  sentInvitations   AccessInvitation[]
+  id               String             @id @default(uuid())
+  name             String
+  username         String             @unique
+  kind             ProfileKind        @default(HUMAN)
+  accountId        String?
+  account          AuthUser?          @relation("OwnedProfiles", fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  defaultFor       AuthUser?          @relation("DefaultProfile")
+  managers         BotManager[]
+  credentials      BotCredential[]
+  avatarUrl        String?            @db.Text
+  visibility       Visibility         @default(PUBLIC)
+  series           Series[]
+  movies           Movie[]
+  externalId       String?            @unique @db.VarChar(512)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  playlists        Playlist[]
+  viewableMovies   MovieViewer[]
+  profileViewers   ProfileViewer[]    @relation("ProfileViewer_profile")
+  viewableProfiles ProfileViewer[]    @relation("ProfileViewer_user")
+  sentInvitations  AccessInvitation[]
 
   @@index([accountId, createdAt])
   @@index([visibility])
@@ -63,17 +109,21 @@ model User {
 // Common account: authentication is optional; roles apply to all owned profiles.
 // User rows are profiles; credentials and sessions belong to this account.
 model AuthUser {
-  id                 String        @id
-  name               String
-  email              String?       @unique @db.VarChar(320)
-  emailVerified      Boolean       @default(false)
-  image              String?       @db.Text
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
-  sessions           AuthSession[]
-  accounts           AuthAccount[]
-  role               Role          @default(USER)
-  profiles           User[]
+  id                  String             @id
+  name                String
+  email               String?            @unique @db.VarChar(320)
+  emailVerified       Boolean            @default(false)
+  image               String?            @db.Text
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  sessions            AuthSession[]
+  accounts            AuthAccount[]
+  role                Role               @default(USER)
+  profiles            User[]             @relation("OwnedProfiles")
+  defaultProfileId    String?            @unique
+  defaultProfile      User?              @relation("DefaultProfile", fields: [defaultProfileId], references: [id], onDelete: SetNull)
+  managedBots         BotManager[]
+  issuedCredentials   BotCredential[]
   receivedInvitations AccessInvitation[]
 }
 

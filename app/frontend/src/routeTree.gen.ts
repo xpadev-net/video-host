@@ -18,6 +18,7 @@ import { Route as ApiHealthzRouteImport } from "./routes/api.healthz";
 import { Route as AuthCallbackRouteImport } from "./routes/auth.callback";
 import { Route as AuthLinkRouteImport } from "./routes/auth.link";
 import { Route as AppDashboardIndexRouteImport } from "./routes/_app.dashboard.index";
+import { Route as AppDashboardBotsRouteImport } from "./routes/_app.dashboard.bots";
 import { Route as AppDashboardInvitationsRouteImport } from "./routes/_app.dashboard.invitations";
 import { Route as AppMoviesMovieRouteImport } from "./routes/_app.movies.$movie";
 import { Route as AppSearchQueryRouteImport } from "./routes/_app.search.$query";
@@ -81,6 +82,11 @@ const AuthLinkRoute = AuthLinkRouteImport.update({
 const AppDashboardIndexRoute = AppDashboardIndexRouteImport.update({
   id: "/",
   path: "/",
+  getParentRoute: () => AppDashboardRoute,
+} as any);
+const AppDashboardBotsRoute = AppDashboardBotsRouteImport.update({
+  id: "/bots",
+  path: "/bots",
   getParentRoute: () => AppDashboardRoute,
 } as any);
 const AppDashboardInvitationsRoute = AppDashboardInvitationsRouteImport.update({
@@ -174,6 +180,7 @@ export interface FileRoutesByFullPath {
   "/api/healthz": typeof ApiHealthzRoute;
   "/auth/callback": typeof AuthCallbackRoute;
   "/auth/link": typeof AuthLinkRoute;
+  "/dashboard/bots": typeof AppDashboardBotsRoute;
   "/dashboard/invitations": typeof AppDashboardInvitationsRoute;
   "/movies/$movie": typeof AppMoviesMovieRoute;
   "/search/$query": typeof AppSearchQueryRoute;
@@ -199,6 +206,7 @@ export interface FileRoutesByTo {
   "/auth/callback": typeof AuthCallbackRoute;
   "/auth/link": typeof AuthLinkRoute;
   "/": typeof AppIndexRoute;
+  "/dashboard/bots": typeof AppDashboardBotsRoute;
   "/dashboard/invitations": typeof AppDashboardInvitationsRoute;
   "/movies/$movie": typeof AppMoviesMovieRoute;
   "/search/$query": typeof AppSearchQueryRoute;
@@ -227,6 +235,7 @@ export interface FileRoutesById {
   "/auth/callback": typeof AuthCallbackRoute;
   "/auth/link": typeof AuthLinkRoute;
   "/_app/": typeof AppIndexRoute;
+  "/_app/dashboard/bots": typeof AppDashboardBotsRoute;
   "/_app/dashboard/invitations": typeof AppDashboardInvitationsRoute;
   "/_app/movies/$movie": typeof AppMoviesMovieRoute;
   "/_app/search/$query": typeof AppSearchQueryRoute;
@@ -255,6 +264,7 @@ export interface FileRouteTypes {
     | "/api/healthz"
     | "/auth/callback"
     | "/auth/link"
+    | "/dashboard/bots"
     | "/dashboard/invitations"
     | "/movies/$movie"
     | "/search/$query"
@@ -280,6 +290,7 @@ export interface FileRouteTypes {
     | "/auth/callback"
     | "/auth/link"
     | "/"
+    | "/dashboard/bots"
     | "/dashboard/invitations"
     | "/movies/$movie"
     | "/search/$query"
@@ -307,6 +318,7 @@ export interface FileRouteTypes {
     | "/auth/callback"
     | "/auth/link"
     | "/_app/"
+    | "/_app/dashboard/bots"
     | "/_app/dashboard/invitations"
     | "/_app/movies/$movie"
     | "/_app/search/$query"
@@ -404,6 +416,13 @@ declare module "@tanstack/react-router" {
       path: "/";
       fullPath: "/dashboard/";
       preLoaderRoute: typeof AppDashboardIndexRouteImport;
+      parentRoute: typeof AppDashboardRoute;
+    };
+    "/_app/dashboard/bots": {
+      id: "/_app/dashboard/bots";
+      path: "/bots";
+      fullPath: "/dashboard/bots";
+      preLoaderRoute: typeof AppDashboardBotsRouteImport;
       parentRoute: typeof AppDashboardRoute;
     };
     "/_app/dashboard/invitations": {
@@ -515,6 +534,7 @@ declare module "@tanstack/react-router" {
 }
 
 interface AppDashboardRouteChildren {
+  AppDashboardBotsRoute: typeof AppDashboardBotsRoute;
   AppDashboardInvitationsRoute: typeof AppDashboardInvitationsRoute;
   AppDashboardIndexRoute: typeof AppDashboardIndexRoute;
   AppDashboardAdminAccountsRoute: typeof AppDashboardAdminAccountsRoute;
@@ -530,6 +550,7 @@ interface AppDashboardRouteChildren {
 }
 
 const AppDashboardRouteChildren: AppDashboardRouteChildren = {
+  AppDashboardBotsRoute: AppDashboardBotsRoute,
   AppDashboardInvitationsRoute: AppDashboardInvitationsRoute,
   AppDashboardIndexRoute: AppDashboardIndexRoute,
   AppDashboardAdminAccountsRoute: AppDashboardAdminAccountsRoute,

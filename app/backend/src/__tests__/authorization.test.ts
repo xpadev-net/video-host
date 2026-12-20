@@ -20,6 +20,7 @@ import {
  */
 describe("Authorization - Visibility Filtering", () => {
   const regularUser: User = {
+    kind: "HUMAN",
     id: "user-123",
     username: "regularuser",
     name: "Regular User",
@@ -34,6 +35,7 @@ describe("Authorization - Visibility Filtering", () => {
   };
 
   const adminUser: User = {
+    kind: "HUMAN",
     id: "admin-456",
     username: "adminuser",
     name: "Admin User",
@@ -48,6 +50,7 @@ describe("Authorization - Visibility Filtering", () => {
   };
 
   const otherUser: User = {
+    kind: "HUMAN",
     id: "other-789",
     username: "otheruser",
     name: "Other User",

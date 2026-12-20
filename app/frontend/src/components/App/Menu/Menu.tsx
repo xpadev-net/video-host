@@ -30,9 +30,11 @@ const HeaderMenu = () => {
         className="cursor-pointer text-left h-10"
         asChild
       >
-        <Link to={"/"}>
+        <Link to={"/"} aria-label={SiteName}>
           <Tv />
-          {SiteName}
+          <span className="hidden min-[430px]:inline truncate max-w-24">
+            {SiteName}
+          </span>
         </Link>
       </Button>
     </div>

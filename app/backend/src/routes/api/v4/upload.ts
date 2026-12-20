@@ -6,7 +6,7 @@ import { MAX_UPLOAD_BYTES } from "@/env";
 import { filterMovie } from "@/lib/filter";
 import { formatMovie } from "@/lib/formatter";
 import { prisma } from "@/lib/prisma";
-import { addEncodeJob, setEncodeProgress } from "@/lib/redis";
+import { addEncodeJob, enqueueBotUpload, setEncodeProgress } from "@/lib/redis";
 import {
   deleteTmpFile,
   generateUploadKey,
@@ -68,6 +68,12 @@ export const uploadRoute = app
       c.req.valid("json");
     const authorId = await resolveAuthorId(user, asUserId);
     const key = generateUploadKey(authorId, filename);
+    const uploadUrl = await getPresignedUploadUrl(
+      key,
+      contentType,
+      size,
+      c.get("botExpiresAt"),
+    );
 
     const movie = await prisma.movie.create({
       data: {
@@ -89,8 +95,6 @@ export const uploadRoute = app
       },
     });
 
-    const uploadUrl = await getPresignedUploadUrl(key, contentType, size);
-
     return ok(c, {
       movie: formatMovie(filterMovie(movie)),
       uploadUrl,
@@ -108,13 +112,16 @@ export const uploadRoute = app
 
     const movie = await prisma.movie.findUnique({
       where: { id: c.req.param("movieId") },
-      include: { variants: true },
+      include: { variants: true, author: { select: { kind: true } } },
     });
     if (!movie) {
       notFound("Movie not found");
     }
 
-    if (!(await canManageOwned(user, movie.authorId))) {
+    if (
+      (movie.author?.kind === "BOT" && user.kind !== "BOT") ||
+      !(await canManageOwned(user, movie.authorId))
+    ) {
       forbidden("Not authorized to upload to this movie");
     }
 
@@ -125,12 +132,18 @@ export const uploadRoute = app
 
     const { filename, contentType, size } = c.req.valid("json");
     const key = generateUploadKey(movie.authorId, filename);
+    const uploadUrl = await getPresignedUploadUrl(
+      key,
+      contentType,
+      size,
+      c.get("botExpiresAt"),
+    );
 
     // Claim atomically: if /complete flipped the variant to PROCESSING between
     // our find and this update, bail instead of swapping the key out from
     // under the encode job that was just queued.
     const updated = await prisma.movieVariant.updateMany({
-      where: { id: variant.id, status: "UPLOADING" },
+      where: { id: variant.id, status: "UPLOADING", s3Key: variant.s3Key },
       data: { s3Key: key },
     });
     if (updated.count === 0) {
@@ -143,17 +156,13 @@ export const uploadRoute = app
       await deleteTmpFile(variant.s3Key).catch(() => {});
     }
 
-    const uploadUrl = await getPresignedUploadUrl(key, contentType, size);
-
     return ok(c, {
       uploadUrl,
       key,
     });
   })
-  // Mark the upload as finished and queue encoding. Idempotent: if the
-  // variant already advanced past UPLOADING the job was already queued, so
-  // this just reports success. The object must exist in S3, otherwise a
-  // premature complete would feed the encoder a missing file.
+  // A new completion requires a staged object. Bots can also recover a
+  // PROCESSING transition interrupted before Redis acknowledged delivery.
   .post("/:movieId/complete", async (c) => {
     const user = c.get("user");
     if (!user) {
@@ -162,17 +171,50 @@ export const uploadRoute = app
 
     const movie = await prisma.movie.findUnique({
       where: { id: c.req.param("movieId") },
-      include: { variants: true },
+      include: { variants: true, author: { select: { kind: true } } },
     });
     if (!movie) {
       notFound("Movie not found");
     }
 
-    if (!(await canManageOwned(user, movie.authorId))) {
+    if (
+      (movie.author?.kind === "BOT" && user.kind !== "BOT") ||
+      !(await canManageOwned(user, movie.authorId))
+    ) {
       forbidden("Not authorized to complete this upload");
     }
 
-    const variant = movie.variants.find((v) => v.status === "UPLOADING");
+    // Only bots must echo the issued attempt key. An administrator cannot
+    // complete a bot upload through the browser's less restrictive path.
+    const attempt =
+      user.kind === "BOT" ? c.req.header("X-Upload-Key") : undefined;
+    const variant =
+      user.kind === "BOT"
+        ? movie.variants.find((v) => v.s3Key === attempt)
+        : movie.variants.find((v) => v.status === "UPLOADING");
+    const submit = async (current: typeof variant) => {
+      if (
+        !attempt ||
+        !current ||
+        current.s3Key !== attempt ||
+        current.status === "UPLOADING"
+      )
+        badRequest("Missing or stale X-Upload-Key");
+      if (current.status === "FAILED") badRequest("Encoding failed");
+      if (current.status === "PROCESSING") {
+        if (Date.now() - current.updatedAt.getTime() >= 24 * 3600 * 1000)
+          badRequest("Upload recovery window elapsed");
+        await enqueueBotUpload({
+          movieId: movie.id,
+          s3Key: attempt,
+          userId: movie.authorId,
+          createdAt: current.updatedAt.toISOString(),
+        });
+      }
+      return ok(c, { success: true });
+    };
+    if (user.kind === "BOT" && variant?.status !== "UPLOADING")
+      return submit(variant);
     if (!variant) {
       // Already completed (or failed): nothing left to queue.
       return ok(c, { success: true });
@@ -197,6 +239,14 @@ export const uploadRoute = app
       where: { id: variant.id, status: "UPLOADING", s3Key: variant.s3Key },
       data: { status: "PROCESSING" },
     });
+    // Re-read after a competing completion or reissue. Keep PROCESSING
+    // on Redis errors, since a lost reply does not mean LPUSH failed.
+    if (user.kind === "BOT") {
+      const current = await prisma.movieVariant.findUnique({
+        where: { id: variant.id },
+      });
+      return submit(current ?? undefined);
+    }
     if (updated.count === 0) {
       const current = await prisma.movieVariant.findUnique({
         where: { id: variant.id },

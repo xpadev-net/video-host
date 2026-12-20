@@ -186,6 +186,8 @@ export const movieRoute = app
         },
       },
     });
+    // A write-only bot credential cannot read existing playback URLs or viewers.
+    if (user.kind === "BOT") return c.body(null, 204);
     return ok(
       c,
       formatMovie(

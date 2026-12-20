@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAtom } from "jotai";
 
-import { watchedHistoryAtom } from "@/atoms/WatchedHistory";
+import { useHistoryAtom } from "@/atoms/WatchedHistory";
 import { ImageWithFallback } from "@/components/ImageWithFallback";
 import { SiteName } from "@/contexts/env";
 import { time2str } from "@/libraries/time";
@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_app/history")({
 });
 
 function HistoryRoute() {
-  const [history, setHistory] = useAtom(watchedHistoryAtom);
+  const [history, setHistory] = useAtom(useHistoryAtom());
   const historyList = Object.values(history).sort(
     (a, b) => b.updatedAt - a.updatedAt,
   );

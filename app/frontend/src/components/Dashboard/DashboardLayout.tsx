@@ -1,6 +1,16 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Film, House, Inbox, Library, ListVideo, Users } from "lucide-react";
+import { useAtomValue } from "jotai";
+import {
+  Bot,
+  Film,
+  House,
+  Inbox,
+  Library,
+  ListVideo,
+  Users,
+} from "lucide-react";
 import type { FC, ReactNode } from "react";
+import { adminModeAtom } from "@/atoms/SelectedAccount";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
 import { useAccount } from "@/hooks/useAccount";
 import { AccountSwitcher } from "./AccountSwitcher";
@@ -15,6 +25,7 @@ const navItems = [
   { href: "/dashboard/series", label: "シリーズ", icon: Library },
   { href: "/dashboard/playlists", label: "プレイリスト", icon: ListVideo },
   { href: "/dashboard/invitations", label: "招待", icon: Inbox },
+  { href: "/dashboard/bots", label: "Bot管理", icon: Bot },
 ] as const;
 
 const adminNavItems = [
@@ -30,7 +41,11 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({ children }) => {
     select: (state) => state.location.pathname,
   });
   const { data: user, isLoading } = useAccount();
-  const isAdmin = user && "role" in user && user.role === "ADMIN";
+  const isAdmin =
+    useAtomValue(adminModeAtom) &&
+    user &&
+    "role" in user &&
+    user.role === "ADMIN";
 
   if (isLoading) return <DashboardLoading />;
   if (!user) {

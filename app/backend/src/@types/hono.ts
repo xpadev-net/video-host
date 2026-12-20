@@ -4,6 +4,7 @@ import type { User } from "@/@types/account";
 export type Env = {
   Variables: {
     user?: User;
+    botExpiresAt?: number;
     account?: { id: string; name: string; role: "USER" | "ADMIN" };
     authUserId?: string;
     accountId?: string;

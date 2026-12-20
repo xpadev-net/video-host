@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Env, HonoApp } from "@/@types/hono";
 import { accountsRoute } from "./accounts";
 import { authRoute } from "./auth";
+import { botsRoute } from "./bots";
 import { callbackRoute } from "./callback";
 import { invitationsRoute } from "./invitations";
 import { moviesRoute } from "./movies";
@@ -21,6 +22,7 @@ export const v4Route = app
   .route("/series", seriesRoute)
   .route("/playlists", playlistsRoute)
   .route("/accounts", accountsRoute)
+  .route("/bots", botsRoute)
   .route("/invitations", invitationsRoute)
   .route("/upload", uploadRoute)
   .route("/callback", callbackRoute)

@@ -14,6 +14,9 @@ data:
   # パスワード認証の有効/無効 (false にするとログイン・サインアップはSSOのみ)
   password-auth-enabled: "true"
   # SSO (OpenID Connect)
+  bot-oidc-issuer-url: ""
+  bot-oidc-jwks-url: ""
+  bot-oidc-audience: ""
   oidc-enabled: "false"
   oidc-issuer-url: ""                                    # 例: https://authentik.example.com/application/o/video-host/
   oidc-client-id: ""

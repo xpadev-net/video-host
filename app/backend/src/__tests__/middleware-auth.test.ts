@@ -13,6 +13,7 @@ vi.mock("@/env", () => ({
   AUTH_TRUSTED_ORIGINS: ["https://video.example.com"],
   PUBLIC_ENDPOINTS: ["/api/v4/public"],
   OIDC_DISPLAY_NAME: "SSO",
+  BOT_OIDC_ISSUER_URL: undefined,
   OIDC_ENABLED: false,
   PASSWORD_AUTH_ENABLED: true,
   SIGNUP_CODE: undefined,
@@ -39,7 +40,8 @@ const profile = {
   name: "Default profile",
   accountId: "auth-id",
 
-  role: "ADMIN",
+  kind: "HUMAN",
+  role: "USER",
   avatarUrl: null,
 };
 function appUnderTest(withAuthConfigRoute = false) {
@@ -136,7 +138,7 @@ describe("cookie-backed domain authentication", () => {
     });
     expect((await own.json()).user).toMatchObject({
       id: "extra-profile-id",
-      role: "ADMIN",
+      role: "USER",
     });
     expect(mocks.findProfile).toHaveBeenCalledWith({
       where: { id: "extra-profile-id" },
@@ -147,6 +149,36 @@ describe("cookie-backed domain authentication", () => {
       headers: { "x-profile-id": "someone-elses-profile" },
     });
     expect(forged.status).toBe(403);
+  });
+  it("requires explicit admin mode for delegation and rejects bot selection", async () => {
+    mocks.getSession.mockResolvedValue({
+      response: { user: { id: "auth-id" } },
+      headers: new Headers(),
+    });
+    const app = appUnderTest();
+    expect(
+      (
+        await app.request("/api/v4/users", {
+          headers: { "x-account-id": "shared" },
+        })
+      ).status,
+    ).toBe(403);
+    mocks.findProfile.mockResolvedValue({ ...profile, kind: "BOT" });
+    expect(
+      (
+        await app.request("/api/v4/users", {
+          headers: { "x-profile-id": profile.id, "x-admin-mode": "true" },
+        })
+      ).status,
+    ).toBe(403);
+    mocks.findAccount.mockResolvedValue({ id: "auth-id", role: "USER" });
+    expect(
+      (
+        await app.request("/api/v4/accounts", {
+          headers: { "x-admin-mode": "true" },
+        })
+      ).status,
+    ).toBe(403);
   });
   it("uses account permissions while selecting another account's profile", async () => {
     mocks.getSession.mockResolvedValue({
@@ -160,7 +192,11 @@ describe("cookie-backed domain authentication", () => {
       role: "USER",
     });
     const response = await appUnderTest().request("/api/v4/users", {
-      headers: { "x-account-id": "shared", "x-profile-id": "shared-profile" },
+      headers: {
+        "x-admin-mode": "true",
+        "x-account-id": "shared",
+        "x-profile-id": "shared-profile",
+      },
     });
     expect(response.status).toBe(200);
     expect((await response.json()).user).toMatchObject({
@@ -221,7 +257,7 @@ describe("cookie-backed domain authentication", () => {
     expect(
       (
         await appUnderTest().request("/api/v4/movies", {
-          headers: { "x-account-id": "shared" },
+          headers: { "x-admin-mode": "true", "x-account-id": "shared" },
         })
       ).status,
     ).toBe(409);

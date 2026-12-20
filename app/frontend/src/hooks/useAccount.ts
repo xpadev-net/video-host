@@ -8,7 +8,11 @@ export function useAccount() {
     const response = await client.api.v4.accounts.me.$get(
       {},
       {
-        headers: { "X-Profile-Id": "", "X-Account-Id": "" },
+        headers: {
+          "X-Profile-Id": "",
+          "X-Account-Id": "",
+          "X-Admin-Mode": "false",
+        },
       },
     );
     if (!response.ok) throw new Error("Failed to fetch account");

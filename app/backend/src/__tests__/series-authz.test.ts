@@ -41,6 +41,7 @@ import { playlistDetailRoute } from "../routes/api/v4/playlists/[playlist]";
 import { seriesDetailRoute } from "../routes/api/v4/series/[series]";
 
 const person = (id: string, role: User["role"] = "USER"): User => ({
+  kind: "HUMAN",
   id,
   name: id,
   username: id,

@@ -29,6 +29,7 @@ import { vodRoute } from "../routes/api/v4/vod";
 import { canManageOwned, resolveAuthorId } from "../utils/movieAuth";
 
 const person = (id: string, role: User["role"] = "USER"): User => ({
+  kind: "HUMAN",
   id,
   name: id,
   username: id,
@@ -48,7 +49,7 @@ const humanSso = person("sso-person");
 function appFor(actor?: User) {
   const app = new Hono<Env>();
   app.use("*", async (c, next) => {
-    if (actor) {
+    if (actor?.accountId) {
       c.set("user", actor);
       c.set("account", {
         id: actor.accountId,
