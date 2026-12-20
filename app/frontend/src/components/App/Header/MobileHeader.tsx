@@ -26,12 +26,12 @@ const MobileHeader = ({ className }: props) => {
 
   return (
     <header
-      className={`${className} px-4 flex flex-row items-center justify-between`}
+      className={`${className} px-2 sm:px-4 flex flex-row items-center justify-between`}
     >
-      <div className="w-[169px]">
+      <div className="min-w-0">
         <HeaderMenu />
       </div>
-      <div className="w-[225px] flex justify-end gap-1">
+      <div className="flex shrink-0 justify-end gap-1">
         <Button
           variant="ghost"
           size="icon"

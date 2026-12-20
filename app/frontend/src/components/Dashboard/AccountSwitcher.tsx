@@ -232,7 +232,7 @@ export const AccountSwitcher: FC = () => {
       )}
       {selectedProfile && (
         <ProfileActions
-          key={selectedProfile.id}
+          key={`actions:${selectedProfile.id}`}
           id={selectedProfile.id}
           username={selectedProfile.username}
           isDefault={selectedProfile.isDefault}
@@ -246,7 +246,7 @@ export const AccountSwitcher: FC = () => {
       )}
       {user && (
         <ProfileVisibilityEditor
-          key={user.id}
+          key={`visibility:${user.id}`}
           profile={user}
           selectedProfileId={user.id}
           onSaved={() => void mutateSelf()}
