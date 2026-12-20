@@ -29,7 +29,7 @@
     "@video-host/contracts": "workspace:*",
     "@aws-sdk/client-s3": "^3.1151.0",
     "@aws-sdk/s3-request-presigner": "^3.1151.0",
-    "@hono/node-server": "^2.1.5",
+    "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.7.6",
     "@opentelemetry/api": "^1.9.1",
     "@opentelemetry/exporter-metrics-otlp-http": "^0.222.0",
@@ -39,7 +39,7 @@
     "@prisma/client": "6.19.3",
     "better-auth": "1.7.7",
     "dotenv": "^17.4.2",
-    "hono": "^4.13.13",
+    "hono": "^4.13.26",
     "jose": "6.2.12",
     "mysql2": "^3.24.6",
     "prisma": "6.19.3",
@@ -48,10 +48,10 @@
   },
   "devDependencies": {
     "@types/node": "^22.12.0",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^4.1.12",
     "tsc-alias": "^1.9.7",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }
