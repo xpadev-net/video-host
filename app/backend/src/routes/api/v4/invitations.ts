@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import type { AccessInvitation } from "@prisma/client";
 import { Hono } from "hono";
 import { z } from "zod";
+import type { User } from "@/@types/account";
 import type { Env, HonoApp } from "@/@types/hono";
 import type { InvitationSummary } from "@/@types/models";
 import { filterUser } from "@/lib/filter";
@@ -42,6 +43,12 @@ async function accountProfileIds(accountId: string): Promise<string[]> {
     select: { id: true },
   });
   return profiles.map((profile) => profile.id);
+}
+
+// Inboxes belong to accounts. Only explicit administrators may manage all
+// senders in the selected account.
+async function senderIds(user: User, accountId: string): Promise<string[]> {
+  return user.role === "ADMIN" ? accountProfileIds(accountId) : [user.id];
 }
 
 // Whether the target still accepts viewer grants. A movie must be LIMITED; a
@@ -181,7 +188,7 @@ export const invitationsRoute = app
     } else {
       const profile = await prisma.user.findUnique({ where: { id: targetId } });
       if (!profile) notFound("Profile not found");
-      const owned = (await accountProfileIds(authUserId)).includes(profile.id);
+      const owned = (await senderIds(user, authUserId)).includes(profile.id);
       if (!owned) forbidden("Not authorized to share this profile");
       inviterId = profile.id;
       targetLabel = profile.name;
@@ -215,7 +222,7 @@ export const invitationsRoute = app
     const authUserId = c.get("accountId") ?? c.get("authUserId");
     if (!user || !authUserId) unauthorized("Unauthorized");
 
-    const profileIds = await accountProfileIds(authUserId);
+    const profileIds = await senderIds(user, authUserId);
     const [received, sent] = await Promise.all([
       prisma.accessInvitation.findMany({
         where: { inviteeAuthUserId: authUserId },
@@ -326,7 +333,7 @@ export const invitationsRoute = app
     });
     if (!invitation) notFound("Invitation not found");
 
-    const profileIds = await accountProfileIds(authUserId);
+    const profileIds = await senderIds(user, authUserId);
     if (!profileIds.includes(invitation.inviterId))
       forbidden("Not authorized to cancel this invitation");
     if (invitation.status !== "PENDING")
