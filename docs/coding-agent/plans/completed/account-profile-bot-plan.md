@@ -1,6 +1,6 @@
 # Plan: Separate profile activity from account and bot management
 
-- status: in_progress
+- status: done
 - generated: 2026-12-20
 - last_updated: 2026-12-20
 - work_type: code
@@ -207,7 +207,7 @@ Test locally. Before deployment back up MySQL and pause writes. On migration fai
 
 - [x] 2026-12-20 08:50 UTC Reconciled upstream changes and independent design reading.
 - [x] 2026-12-20 09:14 UTC Implementation and frontend menu follow-up.
-- [ ] Integrated validation, PR review and merge.
+- [x] 2026-12-20 09:20 UTC Integrated validation and independent PR review. Delivery is gated by GitHub checks on the merge revision.
 
 ## Surprises & Discoveries
 
@@ -222,20 +222,24 @@ Upstream #188 removed the previous default and system classification. Existing p
 - Wave 3 (2026-12-20 09:10 UTC) Task_3 done. Frontend identity, switcher, admin controls, storage, player and tests. 8 Node and 82 Vitest tests, lint, format, typecheck and build passed. Proceed to bot management.
 - Wave 4 (2026-12-20 09:13 UTC) Task_4 done. Dashboard bot manager, generated route and tests. 92 tests, lint, format, typecheck and build passed. Verify the updated account menu with the combined build.
 - Task_3 follow-up completed. Header account menu, mobile layout, selection and upload lock tests. 94 frontend tests and build passed. Reviewer checks started.
+- Task_2 review correction babf823 scopes outgoing sharing to the selected profile, filters bot invitation recipients and keeps the account inbox. Ten focused tests passed and the backend reviewer approved the delta. Full local backend run: 256 passed, one alternate-loopback case deferred to Linux CI.
+- Task_3 review correction 74f4904 keeps a single current dashboard link in the open menu. Five menu tests and frontend typecheck passed.
+- Wave 5 (2026-12-20 09:20 UTC) Task_5 review approved on PR #199. Desktop 1440×900 and mobile 390×844 verified initial creation, default and stale selection, menu, admin mode, limited playback isolation, upload identity, bot management, key revocation and OIDC registration. Screenshots under .playwright-cli/review-*.png. Local workspace lint, typecheck, build and placeholder test:all passed (8 Node, 89 Vitest, 2 proxy and 4 runtime). Linux backend CI passed the previously unavailable socket case.
 
 ## Decision Log
 
 - 2026-12-20 08:50 UTC Orchestrator chose explicit profile headers with initial client selection to avoid silent attribution. User approval pending. Record proposed: none.
 - 2026-12-20 User approved the reviewed plan (“すすめて”).
 - 2026-12-20 Task_3 presentation detail from user: show profile actions in a header account-icon dropdown. Keep the existing selection, admin and upload rules. Check the menu on desktop and mobile. In-scope fixes include narrow header layout and duplicate sibling keys seen in the mobile probe.
+- 2026-12-20 Outgoing invitations are profile actions. Incoming invitations belong to an account until the recipient selects a profile. These were corrections within the approved sharing and navigation scope. Header audit retained quick switching and removed the redundant current-page shortcut.
 
 ## Outcomes & Retrospective
 
-Pending execution.
+Profile and bot flows passed independent reviews. Bot authentication tests use signed local tokens and an emulated S3 endpoint for upload. No production deployment or live provider was exercised. GitHub PR #199 records the final CI and merge outcome.
 
 ## Notes
 
 - Risks: High due to identity and persisted ownership. Full integration checks required.
 - Edge cases: A manager can issue a credential that reads private content. Removing a manager cannot retract already delivered content or previously issued signed playback URLs.
 
-Initial revision reconciles the requested behavior with the new upstream account model. Review revisions cover Kubernetes settings, browser host, history isolation and frontend formatting.
+Initial revision reconciles the requested behavior with the new upstream account model. Review revisions cover Kubernetes settings, browser host, history isolation and frontend formatting. The closing revision records review corrections and the final integration results.

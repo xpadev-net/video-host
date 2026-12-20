@@ -87,3 +87,11 @@
 - Root cause: The runtime replacer scanned `.output/public` only, while the server bundle also embedded public Vite placeholders used to render HTML.
 - Fix: Replace supported text artifacts in both `.output/public` and `.output/server`, including `.mjs`, before starting Nitro.
 - Prevention: Container validation must assert exact runtime values and placeholder absence in both deployed assets and an actual server-rendered HTML response.
+
+## 2026-12-20: Test sharing with two profiles on the same account
+
+- Tags: authorization, profiles, invitations
+- Symptom: a profile could see or cancel invitations sent by a sibling profile.
+- Root cause: outgoing checks reused the list of profiles belonging to the recipient account.
+- Fix: scope ordinary outgoing actions to the active sender and keep incoming invitations at account level.
+- Prevention: test both directions with sibling profiles, a different account and explicit administrator mode. Check invitation candidates against the recipient eligibility rule before pagination.
