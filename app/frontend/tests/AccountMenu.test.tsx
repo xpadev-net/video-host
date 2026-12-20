@@ -8,10 +8,34 @@ import {
 } from "@/atoms/SelectedAccount";
 import { AuthButton } from "@/components/App/Header/Auth";
 
+const route = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: "a",
+  Link: ({
+    to,
+    activeOptions,
+    children,
+  }: {
+    to: string;
+    activeOptions?: { exact?: boolean };
+    children: React.ReactNode;
+  }) => (
+    <a
+      href={to}
+      aria-current={
+        (
+          activeOptions?.exact
+            ? route.pathname === to
+            : route.pathname.startsWith(to)
+        )
+          ? "page"
+          : undefined
+      }
+    >
+      {children}
+    </a>
+  ),
   useNavigate: () => vi.fn(),
-  useRouterState: () => "/",
+  useRouterState: () => route.pathname,
 }));
 vi.mock("@/components/Feedback/FeedbackProvider", () => ({
   useNotify: () => vi.fn(),
@@ -30,7 +54,10 @@ vi.mock("@/hooks/useProfiles", () => ({
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: { user: { name: "Admin" } } }) },
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  route.pathname = "/";
+});
 function setup(locked = false) {
   const store = createStore();
   store.set(selectedProfileIdAtom, "a");
@@ -44,6 +71,21 @@ function setup(locked = false) {
   fireEvent.click(button);
   return { button, store };
 }
+it.each(["/dashboard", "/dashboard/"])(
+  "omits the redundant shortcut on %s",
+  (path) => {
+    route.pathname = path;
+    setup();
+    expect(screen.queryByRole("link", { name: "ダッシュボード" })).toBeNull();
+  },
+);
+it("keeps the dashboard shortcut inactive on subpages", () => {
+  route.pathname = "/dashboard/videos";
+  setup();
+  const link = screen.getByRole("link", { name: "ダッシュボード" });
+  expect(link.getAttribute("href")).toBe("/dashboard");
+  expect(link.hasAttribute("aria-current")).toBe(false);
+});
 it("switches identity and admin mode explicitly from the account dropdown", () => {
   const { button, store } = setup();
   expect(

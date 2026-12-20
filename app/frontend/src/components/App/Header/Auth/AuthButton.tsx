@@ -186,14 +186,17 @@ const AuthButton = () => {
               </div>
             )}
             <div className="p-2">
-              <Link
-                to="/dashboard"
-                className={item}
-                onClick={() => setOpen(false)}
-              >
-                <LayoutDashboard size={18} />
-                ダッシュボード
-              </Link>
+              {pathname !== "/dashboard" && pathname !== "/dashboard/" && (
+                <Link
+                  to="/dashboard"
+                  activeOptions={{ exact: true }}
+                  className={item}
+                  onClick={() => setOpen(false)}
+                >
+                  <LayoutDashboard size={18} />
+                  ダッシュボード
+                </Link>
+              )}
               {account?.role === "ADMIN" && (
                 <button
                   type="button"
