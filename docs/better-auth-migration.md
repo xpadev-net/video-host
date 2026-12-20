@@ -1,16 +1,12 @@
 # Better Auth migration and deployment checklist
 
-This is a breaking authentication cutover. It does not deploy anything automatically. Better Auth 1.7.7 replaces custom JWT/bcrypt/openid-client authentication. Existing passwords and sessions are deliberately invalidated; browser tokens stored in localStorage are no longer used. Do not attempt to reuse old JWTs as cookie sessions.
+For an installation already using unified accounts, follow the [profile migration and bot configuration](../app/backend/README.md#accounts-and-profiles). Keep the existing Better Auth secret and sessions. The remaining checklist describes the original Better Auth cutover. Do not run the subsequent schema-only account unification migration on populated pre-unification data.
 
-## Preserved data and changed identities
+## Current ownership
 
-The application `User` table still owns video/series/playlist authorship, viewer lists, usernames, profiles, and USER/ADMIN roles. Its IDs and content relations are preserved. `AuthUser`, `AuthAccount`, `AuthSession`, `AuthVerification`, and `AuthRateLimit` own authentication. `User.authUserId` is an optional unique mapping for the default profile; `AuthProfile` links the same authenticated account to additional domain profiles. `User.kind` is explicitly HUMAN or SYSTEM. SYSTEM users must never acquire an AuthUser or AuthProfile mapping.
-
-The migration classifies old rows with both password=NULL and externalId=NULL as SYSTEM, using the prior system-administration definition. Other rows remain HUMAN. Review that classification against your data before applying it: custom imports may not follow this convention. Old SSO externalId values are retained only as historical domain data and are not used to authenticate or claim an account.
+`AuthUser` owns authentication and the server role. `User` owns media and viewer grants. Human profiles belong to one account and bots have no owner. Never infer bot identity from missing login credentials or match authors by email.
 
 OIDC subjects are case-sensitive. The configured provider ID hashes the exact issuer, and the provider account ID hashes the exact verified subject using SHA-256. This avoids MySQL case-insensitive and trailing-space comparisons conflating distinct subjects such as `abc`, `ABC`, and `abc `. Do not normalize these values or change the mapping for an existing provider.
-
-New logins create a HUMAN domain profile with ordinary USER role. One AuthUser can own multiple domain profiles: the original `User.authUserId` mapping remains the fixed default profile, while additional profiles use `AuthProfile`. Profile switching is authenticated, checks account ownership, and scopes profile-owned video sharing. Old HUMAN author profiles remain unclaimed. The application never claims old content by matching email, display name, username, or a mutable provider profile. If preserving an author's access matters, an operator must explicitly verify the new authentication identity and map it to the correct legacy HUMAN profile, preserving role and viewer relationships. This is a manual database-administration task, not an automatic migration or a public endpoint.
 
 ## Before cutover
 
@@ -32,7 +28,7 @@ To apply migrations manually when operating a disposable or stopped deployment, 
 
 Migration `20261001060000_better_auth` drops the old `Session` table and `User.password` column. It preserves content rows and adds the authentication models/mapping. Do not run `db push --accept-data-loss` as a substitute.
 
-Bootstrap one verified human identity using an allowed signup or SSO flow. For a new installation, explicitly grant that domain profile ADMIN in an operator-controlled database session; registration always grants USER. For an existing installation, explicitly map a verified AuthUser to the reviewed legacy administrator profile as described above. Disable temporary signup afterward if desired. Never expose a bootstrap-admin HTTP endpoint.
+Bootstrap a verified human account using signup or SSO and grant its AuthUser row ADMIN in an operator-controlled database session. Disable temporary signup afterward if desired. Never expose a bootstrap-admin HTTP endpoint.
 
 Start only the new backend/frontend replicas and use fresh browser login. Existing browser localStorage entries can be removed by the user; they confer no access. New session cookies are host-only, HttpOnly, SameSite=Lax and Secure in production. External cross-site API origins are not the supported default; same-origin proxy avoids third-party-cookie policy dependence.
 
@@ -52,7 +48,7 @@ Check against a disposable real MySQL 8 database first, then staging:
 - Signup, incorrect/correct password, cookie attributes, reload, expiry, logout and replay, revoked session on a second backend replica
 - Closed password signup, invalid registration code, disabled SSO provisioning, same-email different-provider collision, missing provider email
 - Real provider authorization-code callback, tampered state, bad nonce/signature/audience/issuer, missing JWKS, missing/expired exp, missing/future iat, expired/replayed state, logout/account switch during linking, duplicate subjects across issuers
-- PUBLIC/UNLISTED/PRIVATE/LIMITED reads for owner, viewer, stranger, anonymous and admin; only SYSTEM authors permit delegated admin posting
+- PUBLIC/UNLISTED/PRIVATE/LIMITED reads for owner, viewer, stranger, anonymous and admin; verify explicit admin mode and bot-only credentials
 - Browser HLS requests and edit-progress SSE use cookies only for the trusted API origin; unrelated storage/VOD hosts receive no auth credentials
 - Application mutations reject missing, null and untrusted Origin; auth endpoints reject unsafe callback URLs; browser cookie cannot substitute for FFmpeg/VOD secrets
 - Production Nitro proxy streams SSE and preserves Set-Cookie and redirect responses without following them server-side; `/api/healthz` still works

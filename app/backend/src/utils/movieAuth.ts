@@ -7,6 +7,8 @@ export const resolveAuthorId = async (
   user: User,
   asUserId?: string,
 ): Promise<string> => {
+  if (user.kind === "BOT" && asUserId !== undefined)
+    forbidden("Bots cannot delegate");
   if (!asUserId) {
     return user.id;
   }
@@ -16,7 +18,7 @@ export const resolveAuthorId = async (
   const targetUser = await prisma.user.findUnique({
     where: { id: asUserId },
   });
-  if (!targetUser) {
+  if (!targetUser || targetUser.kind === "BOT") {
     badRequest("Profile not found");
   }
   return asUserId;

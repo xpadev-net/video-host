@@ -84,6 +84,9 @@ configMapGenerator:
       - auth-trusted-proxy-cidrs=CHANGE_ME_frontend_and_ingress_proxy_CIDRs
       - signup-enabled=false
       - password-auth-enabled=true
+      - bot-oidc-issuer-url=
+      - bot-oidc-jwks-url=
+      - bot-oidc-audience=
       - oidc-enabled=false
       - oidc-issuer-url=
       - oidc-client-id=
