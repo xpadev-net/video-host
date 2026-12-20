@@ -44,19 +44,26 @@ export const accountsRoute = app
     async (c) => {
       const { name, username } = c.req.valid("json");
       try {
-        const account = await prisma.authUser.create({
-          data: {
-            id: crypto.randomUUID(),
-            name,
-            profiles: { create: { name, username } },
-          },
-          select: {
-            id: true,
-            name: true,
-            role: true,
-            createdAt: true,
-            profiles: { select: { id: true, name: true, username: true } },
-          },
+        const account = await prisma.$transaction(async (tx) => {
+          const created = await tx.authUser.create({
+            data: {
+              id: crypto.randomUUID(),
+              name,
+              profiles: { create: { name, username } },
+            },
+            select: {
+              id: true,
+              name: true,
+              role: true,
+              createdAt: true,
+              profiles: { select: { id: true, name: true, username: true } },
+            },
+          });
+          await tx.authUser.update({
+            where: { id: created.id },
+            data: { defaultProfileId: created.profiles[0].id },
+          });
+          return created;
         });
         return ok(c, account);
       } catch (error) {
@@ -77,6 +84,24 @@ export const accountsRoute = app
       badRequest("Cannot delete your own account");
     try {
       await prisma.$transaction(async (tx) => {
+        // Compare the canonical ID: MySQL can match case variants.
+        const [account] = await tx.$queryRaw<
+          { id: string }[]
+        >`SELECT id FROM AuthUser WHERE id = ${id} FOR UPDATE`;
+        if (!account) badRequest("Account not found");
+        if (account.id === c.get("authUserId"))
+          badRequest("Cannot delete your own account");
+        // Targets are polymorphic. Inviter and recipient references cascade.
+        const profiles = await tx.user.findMany({
+          where: { accountId: account.id },
+          select: { id: true },
+        });
+        await tx.accessInvitation.deleteMany({
+          where: {
+            targetType: "PROFILE",
+            targetId: { in: profiles.map((profile) => profile.id) },
+          },
+        });
         // Owned content restricts deletion; a failed transaction preserves all profiles.
         await tx.user.deleteMany({ where: { accountId: id } });
         await tx.authUser.delete({ where: { id } });

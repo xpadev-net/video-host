@@ -26,6 +26,7 @@ import { invitationsRoute } from "../routes/api/v4/invitations";
 import { usersRoute } from "../routes/api/v4/users";
 
 const person = (id: string, role: User["role"] = "USER"): User => ({
+  kind: "HUMAN",
   id,
   name: id,
   username: id,
@@ -45,7 +46,7 @@ const inviteeAccountId = "auth-invitee";
 function appFor(actor?: User, authUserId?: string) {
   const app = new Hono<Env>();
   app.use("*", async (c, next) => {
-    if (actor) {
+    if (actor?.accountId) {
       c.set("user", actor);
       c.set("account", {
         id: actor.accountId,
@@ -102,6 +103,18 @@ describe("invitation creation", () => {
     expect(database.accessInvitation.create).not.toHaveBeenCalled();
   });
 
+  it("rejects bot recipients without forwarding invitations to managers", async () => {
+    database.user.findUnique.mockResolvedValue({
+      kind: "BOT",
+      accountId: null,
+    });
+    const response = await appFor(inviter, "auth-inviter").request(
+      "/invitations",
+      json({ targetType: "MOVIE", targetId: "m1", inviteeUserId: "bot" }),
+    );
+    expect(response.status).toBe(400);
+    expect(database.accessInvitation.create).not.toHaveBeenCalled();
+  });
   it("rejects inviting your own account", async () => {
     database.user.findUnique.mockResolvedValue({
       ...inviter,

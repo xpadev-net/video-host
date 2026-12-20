@@ -37,6 +37,7 @@ import { moviesRoute } from "../routes/api/v4/movies";
 import { uploadRoute } from "../routes/api/v4/upload";
 
 const alice: User = {
+  kind: "HUMAN",
   id: "alice",
   name: "alice",
   username: "alice",

@@ -27,12 +27,12 @@ const AcceptInvitationSchema = z.object({
   profileId: z.string(),
 });
 
-// Resolve the owning account directly from any profile.
+// Bots have no inbox. Never redirect a bot invitation to its managers.
 async function resolveInviteeAccount(
   inviteeUserId: string,
 ): Promise<string | null> {
   const target = await prisma.user.findUnique({ where: { id: inviteeUserId } });
-  if (!target) return null;
+  if (!target || target.kind === "BOT") return null;
   return target.accountId;
 }
 
