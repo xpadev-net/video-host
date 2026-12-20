@@ -144,6 +144,8 @@ export const historyForSelectionAtom = atom((get) => {
     `WatchedHistory:${JSON.stringify([profile, admin])}`,
     {},
     watchedHistoryStorage,
+    // The player can append progress before a history reader subscribes.
+    { getOnInit: true },
   );
 });
 export const useHistoryAtom = () => useAtomValue(historyForSelectionAtom);

@@ -108,6 +108,9 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
   if (selectionLocked) return children;
   // Account administration does not require assuming a profile identity.
   if (pathname === "/dashboard/admin/accounts") return children;
+  // SWR keeps the last membership on a failed background refresh. Keep
+  // unsaved edits mounted until a successful refresh removes this profile.
+  if (valid) return children;
   if (isLoading || (!profiles && !error))
     return (
       <p role="status" className="p-6">
@@ -124,7 +127,6 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
         <AccountSwitcher />
       </section>
     );
-  if (valid) return children;
   return (
     <section
       className="mx-auto w-full max-w-lg p-6"

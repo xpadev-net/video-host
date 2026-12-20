@@ -10,7 +10,9 @@ import { ProfileSelectionGate } from "@/components/ProfileSelectionGate";
 const mocks = vi.hoisted(() => ({
   session: true,
   pending: false,
-  profiles: [{ id: "profile-a" }] as { id: string; isDefault?: boolean }[],
+  profiles: [{ id: "profile-a" }] as
+    | { id: string; isDefault?: boolean }[]
+    | undefined,
   error: false,
   loading: false,
   pathname: "/",
@@ -26,7 +28,7 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 vi.mock("@/hooks/useProfiles", () => ({
   useProfiles: () => ({
-    data: mocks.error ? undefined : mocks.profiles,
+    data: mocks.profiles,
     error: mocks.error,
     isLoading: mocks.loading,
     mutate: mocks.mutate,
@@ -138,11 +140,35 @@ describe("explicit device profile selection", () => {
     expect(screen.getByText("プロフィール選択・作成フォーム")).toBeTruthy();
   });
   it("keeps the selection when loading fails", () => {
+    mocks.profiles = undefined;
     mocks.error = true;
     const store = setup("profile-a");
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(store.get(selectedProfileIdAtom)).toBe("profile-a");
     expect(screen.queryByText("コンテンツ")).toBeNull();
+  });
+  it("preserves edits during background errors but blocks a removed profile", async () => {
+    const store = createStore();
+    store.set(selectedProfileIdAtom, "profile-a");
+    const editor = () => (
+      <Provider store={store}>
+        <ProfileSelectionGate>
+          <input aria-label="題名" />
+        </ProfileSelectionGate>
+      </Provider>
+    );
+    const view = render(editor());
+    const input = screen.getByLabelText("題名") as HTMLInputElement;
+    input.value = "下書き";
+    mocks.error = true;
+    view.rerender(editor());
+    expect(screen.getByLabelText("題名")).toBe(input);
+    expect(input.value).toBe("下書き");
+    mocks.error = false;
+    mocks.profiles = [];
+    view.rerender(editor());
+    expect(screen.queryByLabelText("題名")).toBeNull();
+    await waitFor(() => expect(store.get(selectedProfileIdAtom)).toBeNull());
   });
   it("allows anonymous browsing without profile selection", () => {
     mocks.session = false;

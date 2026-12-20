@@ -59,7 +59,14 @@ it("isolates history by profile and mode even for delayed player cleanup", () =>
   unsubscribe();
   store.set(adminModeAtom, false);
   const own = store.get(historyForSelectionAtom);
+  // The video player can be the first writer after switching back, even
+  // without a mounted reader such as a thumbnail or the history page.
+  store.set(own, (history) => ({
+    ...history,
+    n: { ...entry, movieId: "n", updatedAt: 2 },
+  }));
   const stop = store.sub(own, () => {});
   expect(store.get(own).m.title).toBe("private");
+  expect(store.get(own).n.movieId).toBe("n");
   stop();
 });
