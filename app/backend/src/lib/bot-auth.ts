@@ -21,7 +21,7 @@ export const identityDigest = (issuer: string, subject: string) =>
 let keys: ReturnType<typeof createRemoteJWKSet> | undefined;
 async function lookup(token: string) {
   if (/^vh_[A-Za-z0-9_-]{43}$/.test(token))
-    return { keyDigest: digest(token), kind: "API_KEY" as const };
+    return { where: { keyDigest: digest(token), kind: "API_KEY" as const } };
   if (!BOT_OIDC_ISSUER_URL || !BOT_OIDC_JWKS_URL || !BOT_OIDC_AUDIENCE)
     unauthorized("Invalid bot token");
   keys ??= createRemoteJWKSet(new URL(BOT_OIDC_JWKS_URL));
@@ -42,8 +42,12 @@ async function lookup(token: string) {
   )
     unauthorized("Invalid bot token");
   return {
-    identityDigest: identityDigest(BOT_OIDC_ISSUER_URL, payload.sub),
-    kind: "OIDC" as const,
+    issuedAt: Math.floor(payload.iat),
+    tokenExpiry: payload.exp * 1000,
+    where: {
+      identityDigest: identityDigest(BOT_OIDC_ISSUER_URL, payload.sub),
+      kind: "OIDC" as const,
+    },
   };
 }
 
@@ -74,7 +78,7 @@ export async function authenticateBot(
     )
   )
     unauthorized("Expected a bot token alone");
-  const where = await lookup(token);
+  const { where, issuedAt, tokenExpiry } = await lookup(token);
   const record = await prisma.botCredential.findUnique({
     where,
     include: { bot: true },
@@ -82,6 +86,8 @@ export async function authenticateBot(
   if (
     !record ||
     record.revokedAt ||
+    (issuedAt !== undefined &&
+      issuedAt <= Math.floor(record.createdAt.getTime() / 1000)) ||
     record.expiresAt <= new Date() ||
     record.bot.kind !== "BOT"
   )
@@ -90,5 +96,8 @@ export async function authenticateBot(
   const granted = scopes.safeParse(record.scopes);
   if (!scope || !granted.success || !granted.data.includes(scope))
     forbidden("Bot scope required");
-  return { ...record.bot, role: "USER" as const };
+  return {
+    user: { ...record.bot, role: "USER" as const },
+    expiresAt: Math.min(record.expiresAt.getTime(), tokenExpiry ?? Infinity),
+  };
 }

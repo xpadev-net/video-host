@@ -19,6 +19,7 @@ const s3 = vi.hoisted(() => ({
   getPresignedUploadUrl: vi.fn().mockResolvedValue("https://s3.test/put"),
 }));
 const queue = vi.hoisted(() => ({
+  enqueueBotUpload: vi.fn(),
   addEncodeJob: vi.fn(),
   setEncodeProgress: vi.fn(),
 }));
@@ -237,5 +238,135 @@ describe("upload validation", () => {
     const duplicate = await post("/upload/m1/complete", {});
     expect(duplicate.status).toBe(200);
     expect(queue.addEncodeJob).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("bot upload attempts", () => {
+  const attempt = "uploads/bot/one.mp4";
+  const variant = {
+    id: "v",
+    s3Key: attempt,
+    status: "UPLOADING",
+    updatedAt: new Date(),
+  };
+  const movie = {
+    id: "movie",
+    authorId: "bot",
+    author: { kind: "BOT" },
+    variants: [variant],
+  };
+  function upload(admin = false) {
+    const api = new Hono<Env>();
+    api.use("*", async (c, next) => {
+      c.set(
+        "user",
+        admin
+          ? { ...alice, role: "ADMIN" }
+          : { ...alice, kind: "BOT", accountId: null, id: "bot" },
+      );
+      if (!admin) c.set("botExpiresAt", Date.now() + 60000);
+      await next();
+    });
+    api.route("/upload", uploadRoute);
+    return api;
+  }
+  const complete = (key: string) =>
+    upload().request("/upload/movie/complete", {
+      method: "POST",
+      headers: { "X-Upload-Key": key },
+    });
+  it("requires the exact active key before checking storage or queueing", async () => {
+    database.movie.findUnique.mockResolvedValue(movie);
+    for (const key of ["", "uploads/bot/old.mp4"])
+      expect((await complete(key)).status).toBe(400);
+    expect(s3.getTmpFileSize).not.toHaveBeenCalled();
+    database.movieVariant.updateMany.mockResolvedValue({ count: 0 });
+    database.movieVariant.findUnique.mockResolvedValue({
+      ...variant,
+      s3Key: "other",
+      status: "PROCESSING",
+    });
+    expect((await complete(attempt)).status).toBe(400);
+    expect(queue.enqueueBotUpload).not.toHaveBeenCalled();
+  });
+  it("cannot delegate bot completion or URL issuance to a browser admin", async () => {
+    database.movie.findUnique.mockResolvedValue(movie);
+    for (const path of ["url", "complete"])
+      expect(
+        (
+          await upload(true).request(`/upload/movie/${path}`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              filename: "a.mp4",
+              contentType: "video/mp4",
+              size: 1,
+            }),
+          })
+        ).status,
+      ).toBe(403);
+  });
+  it("keeps PROCESSING on a lost acknowledgement and retries the same job", async () => {
+    database.movie.findUnique.mockResolvedValue(movie);
+    database.movieVariant.updateMany.mockResolvedValue({ count: 1 });
+    const current = { ...variant, status: "PROCESSING" };
+    database.movieVariant.findUnique.mockResolvedValue(current);
+    queue.enqueueBotUpload.mockRejectedValueOnce(new Error("Lost reply"));
+    expect((await complete(attempt)).status).toBe(500);
+    database.movie.findUnique.mockResolvedValue({
+      ...movie,
+      variants: [current],
+    });
+    expect((await complete(attempt)).status).toBe(200);
+    expect(database.movieVariant.updateMany).toHaveBeenCalledTimes(1);
+    expect(queue.enqueueBotUpload).toHaveBeenCalledTimes(2);
+    expect(queue.enqueueBotUpload.mock.calls[0]).toEqual(
+      queue.enqueueBotUpload.mock.calls[1],
+    );
+    expect(queue.setEncodeProgress).not.toHaveBeenCalled();
+    database.movie.findUnique.mockResolvedValue({
+      ...movie,
+      variants: [{ ...current, updatedAt: new Date(0) }],
+    });
+    expect((await complete(attempt)).status).toBe(400);
+    expect(queue.enqueueBotUpload).toHaveBeenCalledTimes(2);
+  });
+  it("preserves the existing attempt and avoids orphan movies when signing fails", async () => {
+    database.movie.findUnique.mockResolvedValue(movie);
+    for (const path of ["init", "movie/url"]) {
+      s3.getPresignedUploadUrl.mockRejectedValueOnce(
+        new Error("Credential expired"),
+      );
+      const response = await upload().request(`/upload/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          filename: "a.mp4",
+          contentType: "video/mp4",
+          size: 1,
+        }),
+      });
+      expect(response.status).toBe(500);
+    }
+    expect(database.movie.create).not.toHaveBeenCalled();
+    expect(database.movieVariant.updateMany).not.toHaveBeenCalled();
+    expect(s3.deleteTmpFile).not.toHaveBeenCalled();
+  });
+  it("signs conditional PUTs only for bots and bounds their lifetime", async () => {
+    const { getPresignedUploadUrl } =
+      await vi.importActual<typeof import("../lib/s3")>("../lib/s3");
+    const sign = async (expiry?: number) =>
+      new URL(await getPresignedUploadUrl(attempt, "video/mp4", 1024, expiry))
+        .searchParams;
+    const params = await sign(Date.now() + 60000);
+    expect(params.get("X-Amz-SignedHeaders")?.split(";")).toEqual(
+      expect.arrayContaining(["content-length", "if-none-match"]),
+    );
+    expect(Number(params.get("X-Amz-Expires"))).toBeLessThanOrEqual(60);
+    expect((await sign(Date.now() + 3600000)).get("X-Amz-Expires")).toBe("300");
+    expect((await sign()).get("X-Amz-SignedHeaders")).not.toContain(
+      "if-none-match",
+    );
+    await expect(sign(0)).rejects.toMatchObject({ status: 401 });
   });
 });

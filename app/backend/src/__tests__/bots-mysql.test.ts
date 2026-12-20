@@ -64,7 +64,7 @@ it.runIf(process.env.PROFILE_TEST_DATABASE_URL)(
           "POST",
           "/api/v4/upload/init",
         );
-      expect((await auth()).id).toBe(bot);
+      expect((await auth()).user.id).toBe(bot);
       const list = await (await send("GET", "")).text();
       expect(list).not.toContain(apiKey);
       expect(list).not.toContain("Digest");

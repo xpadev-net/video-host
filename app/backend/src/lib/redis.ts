@@ -73,6 +73,31 @@ export const addEncodeJob = async (job: EncodeJob): Promise<void> => {
 // Progress tracking
 export const ENCODE_PROGRESS_PREFIX = "video:encode:progress:";
 
+// Keep the marker beyond the 24h completion retry window. LPUSH precedes
+// marker creation so a queue type error cannot mark a job as delivered.
+export async function enqueueBotUpload(job: EncodeJob) {
+  const client = await getRedisClient();
+  await client.eval(
+    `
+    if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+    redis.call('LPUSH', KEYS[1], ARGV[1])
+    redis.call('SET', KEYS[2], '1', 'EX', 172800)
+    redis.call('SET', KEYS[3], ARGV[2], 'EX', 3600, 'NX')
+    return 1`,
+    {
+      keys: [
+        ENCODE_QUEUE_KEY,
+        `video:encode:submitted:${job.movieId}:${job.s3Key}`,
+        `${ENCODE_PROGRESS_PREFIX}${job.movieId}`,
+      ],
+      arguments: [
+        JSON.stringify(EncodeJobSchema.parse(job)),
+        JSON.stringify(EncodeProgressSchema.parse({ status: "queued" })),
+      ],
+    },
+  );
+}
+
 export const setEncodeProgress = async (
   movieId: string,
   progress: EncodeProgress,

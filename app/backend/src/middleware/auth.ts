@@ -30,7 +30,8 @@ export const authMiddleware = createMiddleware<Env>(async (c, next) => {
 
   if (c.req.raw.headers.has("authorization")) {
     const bot = await authenticateBot(c.req.raw.headers, c.req.method, path);
-    c.set("user", bot);
+    c.set("user", bot.user);
+    c.set("botExpiresAt", bot.expiresAt);
     c.header("Cache-Control", "private, no-store");
     await next();
     return;

@@ -25,6 +25,7 @@ app.all("*", (c) => c.json(c.get("user")));
 const bot = { id: "bot1", kind: "BOT", accountId: null };
 const record = {
   bot,
+  createdAt: new Date(Date.now() - 60000),
   expiresAt: new Date(Date.now() + 60000),
   scopes: ["movie:upload"],
 };
@@ -121,6 +122,16 @@ it("verifies a local workload signature and exact claims before lookup", async (
   mocks.key.mockResolvedValueOnce((await generateKeyPair("ES256")).publicKey);
   expect((await request("GET", "movies", await sign({}))).status).toBe(401);
   expect(mocks.find).not.toHaveBeenCalled();
+  for (const iat of [now - 2, now - 1, now - 0.5]) {
+    mocks.find.mockResolvedValueOnce({
+      ...record,
+      createdAt: new Date((now - 1) * 1000),
+      scopes: ["movie:read"],
+    });
+    expect((await request("GET", "movies", await sign({ iat }))).status).toBe(
+      401,
+    );
+  }
   expect((await request("GET", "movies", await sign({}))).status).toBe(200);
   expect(mocks.find).toHaveBeenCalledWith({
     where: {

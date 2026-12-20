@@ -17,6 +17,7 @@ import {
   S3_SECRET_ACCESS_KEY,
   S3_TMP_BUCKET,
 } from "@/env";
+import { unauthorized } from "@/utils/response";
 
 const s3Config: {
   region: string;
@@ -75,18 +76,32 @@ export const getPresignedUploadUrl = async (
   key: string,
   contentType: string,
   size: number,
-  expiresIn = 3600,
+  botExpiresAt?: number,
 ): Promise<string> => {
   // Content-Length is part of the signature, so the URL (even if replayed)
   // can only ever store an object of exactly this size.
+  const signingDate = new Date();
+  const expiresIn =
+    botExpiresAt === undefined
+      ? 3600
+      : Math.min(
+          300,
+          Math.floor((botExpiresAt - signingDate.getTime()) / 1000),
+        );
+  if (expiresIn < 1) unauthorized("Renew the bot credential before uploading");
   const command = new PutObjectCommand({
+    IfNoneMatch: botExpiresAt === undefined ? undefined : "*",
     Bucket: S3_TMP_BUCKET,
     Key: key,
     ContentType: contentType,
     ContentLength: size,
   });
 
-  return getSignedUrl(s3Client, command, { expiresIn });
+  return getSignedUrl(s3Client, command, {
+    expiresIn,
+    signingDate,
+    signableHeaders: new Set(["if-none-match", "content-length"]),
+  });
 };
 
 export const deleteFromS3 = async (
