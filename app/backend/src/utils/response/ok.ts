@@ -1,12 +1,21 @@
 import type { Context } from "hono";
 
-export const ok = <T>(c: Context, data: T) => {
-  return c.json(
+type OkBody<T> = {
+  readonly status: "ok";
+  readonly code: 200;
+  readonly data: T;
+};
+
+export const ok = <T>(
+  c: Context,
+  data: T,
+): ReturnType<typeof c.json<OkBody<T>, 200>> => {
+  return c.json<OkBody<T>, 200>(
     {
       status: "ok",
       code: 200,
       data,
-    } as const,
+    },
     200,
   );
 };
