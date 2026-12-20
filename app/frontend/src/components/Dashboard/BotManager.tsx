@@ -1,5 +1,5 @@
 import { useAtomValue } from "jotai";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { adminModeAtom } from "@/atoms/SelectedAccount";
 import { useConfirm } from "@/components/Feedback/FeedbackProvider";
@@ -20,6 +20,8 @@ const scopeLabels = [
 
 async function loadBots() {
   const response = await client.api.v4.bots.$get();
+  // Discard the cached list on loss of access, even if a later retry fails.
+  if ([401, 403].includes(response.status)) return null;
   if (!response.ok) throw new Error();
   return (await response.json()).data;
 }
@@ -36,13 +38,13 @@ export function BotManager() {
   const [failed, setFailed] = useState(false);
   const bot = data?.bots.find((row) => row.id === selected) ?? data?.bots[0];
 
-  if (error)
-    return (
-      <div role="alert">
-        Botを読み込めませんでした。
-        <Button onClick={() => void mutate()}>再試行</Button>
-      </div>
-    );
+  const warning = (
+    <div role="alert">
+      Botを読み込めませんでした。
+      <Button onClick={() => void mutate()}>再試行</Button>
+    </div>
+  );
+  if (data === null || (!data && error)) return warning;
   if (!data) return <DashboardLoading />;
   return (
     <div className="mx-auto max-w-3xl space-y-5 text-sm [overflow-wrap:anywhere]">
@@ -50,6 +52,7 @@ export function BotManager() {
       <p>
         管理者は認証情報を発行し、許可した操作をBot名義で実行できます。個人のプロフィールにBotの閲覧権限は付与されません。
       </p>
+      {error && warning}
       {admin && (
         <form
           className={panel}
@@ -110,6 +113,7 @@ export function BotManager() {
             管理するBot
             <select
               className={field}
+              disabled={busy}
               value={bot.id}
               onChange={(e) => setSelected(e.target.value)}
             >
@@ -126,6 +130,8 @@ export function BotManager() {
             admin={admin}
             issuer={data.oidcIssuer}
             refresh={mutate}
+            creatingBot={busy}
+            pinBot={() => setSelected(bot.id)}
           />
         </>
       ) : (
@@ -135,18 +141,22 @@ export function BotManager() {
   );
 }
 
-type Bot = Awaited<ReturnType<typeof loadBots>>["bots"][number];
+type Bot = NonNullable<Awaited<ReturnType<typeof loadBots>>>["bots"][number];
 
 function BotSettings({
   bot,
   admin,
   issuer,
   refresh,
+  creatingBot,
+  pinBot,
 }: {
   bot: Bot;
   admin: boolean;
   issuer: string | null;
   refresh: () => Promise<unknown>;
+  creatingBot: boolean;
+  pinBot: () => void;
 }) {
   const { data: accounts, error } = useAccounts(admin);
   const available = accounts?.filter(
@@ -154,22 +164,32 @@ function BotSettings({
   );
   const confirm = useConfirm();
   const [oidc, setOidc] = useState(false);
-  const [secret, setSecret] = useState("");
+  // Open before the request so changing bot, profile or admin mode cannot
+  // unmount the one-time result while it is being issued.
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [secret, setSecret] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (secret !== null && dialog.current && !dialog.current.open)
+      dialog.current.showModal();
+  }, [secret]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const api = client.api.v4.bots[":botId"];
   const managers = api.managers[":accountId"];
   const param = { botId: bot.id };
   async function run(operation: () => Promise<Response>) {
+    if (secret !== null || busy) return;
     setBusy(true);
-    setSecret("");
     setMessage("");
     try {
       const response = await operation();
       if (!response.ok) throw new Error();
-    } catch {
+    } catch (error) {
+      setSecret(null);
       setMessage(
-        "操作に失敗しました。権限や入力内容、OIDCの登録状況を確認してください。",
+        error instanceof DOMException && error.name === "TimeoutError"
+          ? "発行がタイムアウトしました。一覧を再確認し、不要な認証情報は失効させてください。"
+          : "操作に失敗しました。権限や入力内容、OIDCの登録状況を確認してください。",
       );
     } finally {
       await refresh();
@@ -262,20 +282,26 @@ function BotSettings({
             scopes,
             expiresAt: expiry.toISOString(),
           };
+          if (creatingBot || busy || secret !== null) return;
+          pinBot();
+          if (!oidc) setSecret("");
           void run(async () => {
-            const res = await api.credentials.$post({
-              param,
-              json: oidc
-                ? {
-                    ...shared,
-                    kind: "OIDC",
-                    subject: String(values.get("subject")),
-                  }
-                : { ...shared, kind: "API_KEY" },
-            });
+            const res = await api.credentials.$post(
+              {
+                param,
+                json: oidc
+                  ? {
+                      ...shared,
+                      kind: "OIDC",
+                      subject: String(values.get("subject")),
+                    }
+                  : { ...shared, kind: "API_KEY" },
+              },
+              { init: { signal: AbortSignal.timeout(30000) } },
+            );
             if (res.ok) {
               const { data } = await res.json();
-              setSecret(data.apiKey ?? "");
+              setSecret(data.apiKey ?? null);
               form.reset();
               setOidc(false);
             }
@@ -333,25 +359,37 @@ function BotSettings({
             ))}
           </div>
         </fieldset>
-        <Button type="submit" disabled={busy || !!secret}>
+        <Button type="submit" disabled={creatingBot || busy || secret !== null}>
           {oidc ? "OIDCを登録" : "APIキーを発行"}
         </Button>
-        {secret && (
-          <div role="status" className="space-y-2 rounded-md bg-muted p-3">
-            <p>
-              このAPIキーは一度だけ表示されます。閉じる前に安全な場所に保存してください。
-            </p>
-            <code className="block select-all break-all">{secret}</code>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setSecret("")}
-            >
-              閉じる
-            </Button>
-          </div>
-        )}
       </form>
+      {secret !== null && (
+        <dialog
+          ref={dialog}
+          aria-label="APIキーの発行"
+          onCancel={(e) => e.preventDefault()}
+          className="m-auto w-[min(28rem,calc(100vw-2rem))] space-y-3 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-xl backdrop:bg-black/60"
+        >
+          {secret ? (
+            <>
+              <p>
+                @{bot.username}{" "}
+                のAPIキーは一度だけ表示されます。閉じる前に安全な場所に保存してください。
+              </p>
+              <code className="block select-all break-all">{secret}</code>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSecret(null)}
+              >
+                閉じる
+              </Button>
+            </>
+          ) : (
+            <p role="status">APIキーを発行中…</p>
+          )}
+        </dialog>
+      )}
       {message && <p role="alert">{message}</p>}
       <section className={panel}>
         <h2 className="text-lg font-semibold">認証情報一覧</h2>

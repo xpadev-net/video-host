@@ -50,6 +50,9 @@ function mount(admin = false) {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
   mocks.role = "USER";
   mocks.get.mockImplementation(() =>
     Response.json({
@@ -91,6 +94,29 @@ it("lets a manager issue a scoped key and never restores it after dismissal", as
   await screen.findByText("認証情報を発行");
   expect(screen.queryByText("Botを作成")).toBeNull();
   expect(screen.queryByText("解除")).toBeNull();
+  issueKey();
+  await screen.findByText("temporary-key");
+  expect(mocks.issue).toHaveBeenCalledWith(
+    {
+      param: { botId: "b" },
+      json: {
+        kind: "API_KEY",
+        scopes: ["movie:upload"],
+        name: "Recorder",
+        expiresAt: new Date("2099-01-02T12:00").toISOString(),
+      },
+    },
+    expect.objectContaining({ init: { signal: expect.anything() } }),
+  );
+  fireEvent.click(screen.getByText("閉じる"));
+  await waitFor(() => expect(screen.queryByText("temporary-key")).toBeNull());
+  first.unmount();
+  mount();
+  await screen.findByText("認証情報を発行");
+  expect(screen.queryByText("temporary-key")).toBeNull();
+});
+
+function issueKey() {
   fireEvent.change(screen.getByLabelText("名前"), {
     target: { value: "Recorder" },
   });
@@ -99,20 +125,33 @@ it("lets a manager issue a scoped key and never restores it after dismissal", as
   });
   fireEvent.click(screen.getByLabelText("投稿"));
   fireEvent.click(screen.getByText("APIキーを発行"));
-  await screen.findByText("temporary-key");
-  expect(mocks.issue).toHaveBeenCalledWith({
-    param: { botId: "b" },
-    json: {
-      kind: "API_KEY",
-      scopes: ["movie:upload"],
-      name: "Recorder",
-      expiresAt: new Date("2099-01-02T12:00").toISOString(),
-    },
-  });
-  fireEvent.click(screen.getByText("閉じる"));
-  await waitFor(() => expect(screen.queryByText("temporary-key")).toBeNull());
-  first.unmount();
+}
+it("keeps the key dialog open across transient list errors but clears data on loss of access", async () => {
+  mocks.issue.mockImplementation(() =>
+    Response.json({ data: { apiKey: "temporary-key" } }),
+  );
   mount();
   await screen.findByText("認証情報を発行");
+  mocks.get.mockImplementationOnce(() => new Response(null, { status: 503 }));
+  issueKey();
+  await screen.findByText("再試行");
+  expect(screen.getByRole("dialog").hasAttribute("open")).toBe(true);
+  expect(screen.getByText("temporary-key")).toBeTruthy();
+  fireEvent.click(screen.getByText("閉じる"));
+  mocks.get.mockImplementationOnce(() => new Response(null, { status: 403 }));
+  fireEvent.click(screen.getByText("再試行"));
+  await waitFor(() => expect(screen.queryByText("認証情報を発行")).toBeNull());
   expect(screen.queryByText("temporary-key")).toBeNull();
+  expect(mocks.issue).toHaveBeenCalledTimes(1);
+});
+
+it("releases the modal on an issuance timeout", async () => {
+  mocks.issue.mockRejectedValueOnce(
+    new DOMException("timeout", "TimeoutError"),
+  );
+  mount();
+  await screen.findByText("認証情報を発行");
+  issueKey();
+  await screen.findByText(/タイムアウト/);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
