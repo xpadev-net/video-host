@@ -1,6 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
-import { Film, House, Inbox, Library, ListVideo, Users } from "lucide-react";
+import {
+  Bot,
+  Film,
+  House,
+  Inbox,
+  Library,
+  ListVideo,
+  Users,
+} from "lucide-react";
 import type { FC, ReactNode } from "react";
 import { adminModeAtom } from "@/atoms/SelectedAccount";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
@@ -17,6 +25,7 @@ const navItems = [
   { href: "/dashboard/series", label: "シリーズ", icon: Library },
   { href: "/dashboard/playlists", label: "プレイリスト", icon: ListVideo },
   { href: "/dashboard/invitations", label: "招待", icon: Inbox },
+  { href: "/dashboard/bots", label: "Bot管理", icon: Bot },
 ] as const;
 
 const adminNavItems = [
