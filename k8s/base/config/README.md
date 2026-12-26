@@ -51,8 +51,11 @@ which must be provided by your cluster or changed to your external service endpo
 Compose and Kubernetes. `render-nginx-config.sh` renders it with the deployment's
 secret and S3 settings. The nginx container runs as UID 101 and listens on port
 8080; its Service exposes port 80. The Ingress terminates public TLS and routes
-`/vod/*` to that Service. The worker's `vod-base-url` is the public Ingress
-origin without a trailing `/vod` path; keep it aligned with the Ingress host.
+`/vod/*` to that Service. The worker's `vod-base-url` and the backend's
+`vod-base-url` are the public Ingress origin without a trailing `/vod` path;
+keep them aligned with the Ingress host. The backend adds playback tokens only
+to playback and thumbnail URLs on that origin, so URLs from an external CDN in
+`MovieVariant.contentUrl` are returned unchanged.
 
 The base Kustomize config generates the VOD ConfigMap from the canonical
 template. It routes mapping requests to `/api/v4/vod/mapping/` on
