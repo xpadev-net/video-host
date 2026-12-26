@@ -92,6 +92,8 @@ configMapGenerator:
       - oidc-auto-provision=true
       - oidc-allow-http=false
       - frontend-url=https://your-frontend-domain.com
+      # Public origin serving /vod (no trailing /vod); must match the worker's vod-base-url.
+      - vod-base-url=https://your-frontend-domain.com
       - cors-origin=https://your-frontend-domain.com
       - public-endpoints=
       - s3-tmp-bucket=video-tmp

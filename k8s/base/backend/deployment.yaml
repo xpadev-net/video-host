@@ -144,6 +144,12 @@ spec:
                   name: backend-config
                   key: frontend-url
                   optional: true
+            - name: VOD_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-config
+                  key: vod-base-url
+                  optional: true
             # CORS
             - name: CORS_ORIGIN
               valueFrom:

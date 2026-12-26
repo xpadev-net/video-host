@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { VOD_INTERNAL_SECRET } from "@/env";
+import { VOD_BASE_URL, VOD_INTERNAL_SECRET } from "@/env";
 import { safeEqual } from "@/utils/safeEqual";
 
 // How long a playback URL keeps working, at least. Expiry is rounded up to the
@@ -60,11 +60,36 @@ const keyFromContentUrl = (path: string): string | null => {
   }
 };
 
+const isDeploymentVodUrl = (
+  url: URL,
+  vodBaseUrl: string,
+  marker: string,
+): boolean => {
+  try {
+    return (
+      url.origin === new URL(vodBaseUrl).origin &&
+      url.pathname.startsWith(marker)
+    );
+  } catch {
+    return false;
+  }
+};
+
 export const signVodContentUrl = (
   contentUrl: string,
   s3Key: string | null | undefined,
+  vodBaseUrl = VOD_BASE_URL,
 ): string => {
   const marker = "/vod/";
+  let url: URL;
+  try {
+    url = new URL(contentUrl);
+  } catch {
+    return contentUrl;
+  }
+  if (!isDeploymentVodUrl(url, vodBaseUrl, marker)) {
+    return contentUrl;
+  }
   const index = contentUrl.indexOf(marker);
   if (index === -1) {
     return contentUrl;
@@ -103,13 +128,14 @@ export const createVodThumbnailUrl = (
 /** Add a fresh bearer token when returning a thumbnail URL to a viewer. */
 export const signVodThumbnailUrl = (
   thumbnailUrl?: string | null,
+  vodBaseUrl = VOD_BASE_URL,
 ): string | null => {
   if (!thumbnailUrl) return thumbnailUrl ?? null;
   try {
     const url = new URL(thumbnailUrl);
     const marker = "/vod/thumbnail/";
+    if (!isDeploymentVodUrl(url, vodBaseUrl, marker)) return thumbnailUrl;
     const index = url.pathname.indexOf(marker);
-    if (index === -1) return thumbnailUrl;
     const encodedKey = url.pathname.slice(index + marker.length);
     const key = encodedKey.split("/").map(decodeURIComponent).join("/");
     if (!key) return thumbnailUrl;

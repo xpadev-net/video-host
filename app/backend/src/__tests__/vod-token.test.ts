@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createVodToken,
   signVodContentUrl,
+  signVodThumbnailUrl,
   verifyVodToken,
 } from "../lib/vod-token";
 
@@ -61,5 +62,35 @@ describe("signVodContentUrl", () => {
       "https://h/vod/odd",
     );
     expect(signVodContentUrl("", key)).toBe("");
+  });
+
+  it("does not rewrite URLs served by another CDN origin", () => {
+    const external =
+      "https://cdn.example/archive/vod/media/clip.mp4/master.m3u8";
+    expect(signVodContentUrl(external, null)).toBe(external);
+    expect(signVodContentUrl(external, "media/clip.mp4")).toBe(external);
+  });
+
+  it("does not rewrite prefixed paths on the VOD origin", () => {
+    const external =
+      "https://host.example/archive/vod/uploads/u1/abc.mp4/master.m3u8";
+    expect(signVodContentUrl(external, key)).toBe(external);
+  });
+});
+
+describe("signVodThumbnailUrl", () => {
+  it("signs thumbnail URLs on the VOD origin", () => {
+    const signed = signVodThumbnailUrl(
+      "https://host.example/vod/thumbnail/uploads/u1/abc.mp4.jpg",
+    );
+    expect(signed).toMatch(
+      /^https:\/\/host\.example\/vod\/thumbnail\/[^/]+\/uploads\/u1\/abc\.mp4\.jpg$/,
+    );
+  });
+
+  it("leaves thumbnails from another origin alone", () => {
+    const external =
+      "https://cdn.example/archive/vod/thumbnail/media/clip.mp4.jpg";
+    expect(signVodThumbnailUrl(external)).toBe(external);
   });
 });

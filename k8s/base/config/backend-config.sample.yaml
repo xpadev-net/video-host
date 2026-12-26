@@ -23,6 +23,8 @@ data:
   oidc-allow-http: "false"                               # http://のプロバイダを許可 (ローカル開発用のみ)
   # フロントエンドのベースURL (SSO完了後のリダイレクト先)
   frontend-url: "https://your-frontend-domain.com"
+  # このデプロイのVOD公開origin (/vod なし)。未設定時は frontend-url を使用
+  vod-base-url: "https://your-frontend-domain.com"
   # CORS (カンマ区切りで複数指定可能)
   cors-origin: "https://your-frontend-domain.com"
   public-endpoints: ""

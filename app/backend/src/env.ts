@@ -97,6 +97,10 @@ export const BackendEnvSchema = z.object({
     }),
   CALLBACK_SECRET: z.string().min(1),
   VOD_INTERNAL_SECRET: z.string().min(1),
+  // Public origin this deployment serves /vod from. Only playback URLs on
+  // this origin receive playback tokens; externally managed URLs in
+  // MovieVariant.contentUrl (for example another CDN) are returned verbatim.
+  VOD_BASE_URL: origin,
   // Transitional: also serve VOD mapping requests that carry no playback
   // token, for the duration of a rolling deploy from pre-token releases.
   VOD_ALLOW_UNSIGNED: z
@@ -180,9 +184,15 @@ export const EnvSchema = z.preprocess(
       if (!values.BETTER_AUTH_URL)
         values.BETTER_AUTH_URL = "http://localhost:3000";
       if (!values.FRONTEND_URL) values.FRONTEND_URL = "http://localhost:3000";
+      if (!values.VOD_BASE_URL) values.VOD_BASE_URL = "http://localhost:3002";
       if (!values.DATABASE_URL)
         values.DATABASE_URL =
           "mysql://video_host:video_host@127.0.0.1:3306/video_host";
+    }
+    if (!values.VOD_BASE_URL && typeof values.FRONTEND_URL === "string") {
+      // Deployments that serve /vod from the frontend origin need no extra
+      // configuration; a distinct VOD origin can set VOD_BASE_URL explicitly.
+      values.VOD_BASE_URL = values.FRONTEND_URL;
     }
     return values;
   },
@@ -329,6 +339,7 @@ export const {
   REDIS_SENTINEL_PASSWORD,
   CALLBACK_SECRET,
   VOD_INTERNAL_SECRET,
+  VOD_BASE_URL,
   VOD_ALLOW_UNSIGNED,
   OTEL_EXPORTER_OTLP_ENDPOINT,
   OTEL_EXPORTER_OTLP_METRICS_ENDPOINT,
