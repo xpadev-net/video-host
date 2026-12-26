@@ -6,3 +6,4 @@ process.env.BETTER_AUTH_URL = "http://localhost:3000";
 process.env.FRONTEND_URL = "http://localhost:3000";
 process.env.CALLBACK_SECRET = "test-callback-secret";
 process.env.VOD_INTERNAL_SECRET = "test-vod-internal-secret";
+process.env.VOD_BASE_URL = "https://host.example";

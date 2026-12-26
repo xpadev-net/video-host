@@ -89,6 +89,20 @@ describe("authentication environment", () => {
   it("accepts complete production configuration", () => {
     expect(EnvSchema.safeParse(production()).success).toBe(true);
   });
+  it("defaults VOD_BASE_URL to FRONTEND_URL and requires an origin", () => {
+    expect(EnvSchema.parse(production()).VOD_BASE_URL).toBe(
+      "https://video.example.com",
+    );
+    expect(
+      EnvSchema.parse(production({ VOD_BASE_URL: "https://vod.example.com" }))
+        .VOD_BASE_URL,
+    ).toBe("https://vod.example.com");
+    expect(
+      EnvSchema.safeParse(
+        production({ VOD_BASE_URL: "https://cdn.example.com/path" }),
+      ).success,
+    ).toBe(false);
+  });
   it.each([
     "AUTH_TRUSTED_PROXY_CIDRS",
     "BETTER_AUTH_SECRET",
