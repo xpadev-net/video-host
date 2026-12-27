@@ -49,8 +49,12 @@ export const getDistinctSuggestPage = async ({
     );
   }
   if (query) {
+    // Substring matching keeps suggestions working on both MySQL and TiDB
+    // (TiDB rejects MATCH ... AGAINST). Escape LIKE wildcards so the query is
+    // matched literally, consistent with Prisma's `contains`.
+    const pattern = `%${query.replace(/[!%_]/g, "!$&")}%`;
     conditions.push(
-      Prisma.sql`(MATCH(title) AGAINST (${query} IN BOOLEAN MODE) OR MATCH(description) AGAINST (${query} IN BOOLEAN MODE))`,
+      Prisma.sql`(title LIKE ${pattern} ESCAPE '!' OR description LIKE ${pattern} ESCAPE '!')`,
     );
   }
   if (authorId) {
