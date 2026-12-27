@@ -168,6 +168,12 @@ spec:
                   name: backend-config
                   key: vod-base-url
                   optional: true
+            - name: EXTERNAL_VOD_SIGNING_RULES
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: external-vod-signing-rules
+                  optional: true
             # CORS
             - name: CORS_ORIGIN
               valueFrom:

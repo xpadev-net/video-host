@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import type { ExternalVodSigningRule } from "../env";
 import {
   createVodToken,
+  signExternalVodContentUrl,
   signVodContentUrl,
   signVodThumbnailUrl,
   verifyVodToken,
@@ -92,5 +95,148 @@ describe("signVodThumbnailUrl", () => {
     const external =
       "https://cdn.example/archive/vod/thumbnail/media/clip.mp4.jpg";
     expect(signVodThumbnailUrl(external)).toBe(external);
+  });
+});
+
+describe("signExternalVodContentUrl", () => {
+  const secret = "synthetic-external-secret-0123456789";
+  const rule: ExternalVodSigningRule = {
+    origin: "https://cdn.example",
+    pathPrefix: "/edge/*/",
+    scheme: "nginx-secure-link",
+    secret,
+    ttlSeconds: 6 * 3600,
+  };
+  const nowMs = 1_700_000_000_000;
+  const expectedExp = Math.ceil((nowMs / 1000 + 6 * 3600) / 3600) * 3600;
+
+  it("inserts an nginx secure_link token after a wildcard prefix", () => {
+    const input =
+      "https://cdn.example/edge/node1/group/source/clip.mp4/master.m3u8";
+    const signed = signExternalVodContentUrl(input, [rule], nowMs);
+    const expectedHash = createHash("md5")
+      .update(`${expectedExp}/edge/node1/group/source/clip.mp4 ${secret}`)
+      .digest("base64url");
+    expect(signed).toBe(
+      `https://cdn.example/edge/node1/${expectedHash}/${expectedExp}/group/source/clip.mp4/master.m3u8`,
+    );
+  });
+
+  it("hashes percent-decoded segments while keeping the URL encoded", () => {
+    const input =
+      "https://cdn.example/edge/node1/group/%E3%81%82/my%20clip.mp4/master.m3u8?v=1#top";
+    const signed = signExternalVodContentUrl(input, [rule], nowMs);
+    const expectedHash = createHash("md5")
+      .update(`${expectedExp}/edge/node1/group/あ/my clip.mp4 ${secret}`)
+      .digest("base64url");
+    expect(signed).toBe(
+      `https://cdn.example/edge/node1/${expectedHash}/${expectedExp}/group/%E3%81%82/my%20clip.mp4/master.m3u8?v=1#top`,
+    );
+  });
+
+  it("keeps the token stable within an hour", () => {
+    const input = "https://cdn.example/edge/node1/group/clip.mp4/master.m3u8";
+    expect(signExternalVodContentUrl(input, [rule], 10_000)).toBe(
+      signExternalVodContentUrl(input, [rule], 20_000),
+    );
+  });
+
+  it("rounds short TTLs to the minute", () => {
+    const shortRule: ExternalVodSigningRule = { ...rule, ttlSeconds: 300 };
+    const input = "https://cdn.example/edge/node1/group/clip.mp4/master.m3u8";
+    const signed = signExternalVodContentUrl(input, [shortRule], 1_000);
+    const expectedShortExp = Math.ceil((1 + 300) / 60) * 60;
+    const expectedHash = createHash("md5")
+      .update(`${expectedShortExp}/edge/node1/group/clip.mp4 ${secret}`)
+      .digest("base64url");
+    expect(signed).toBe(
+      `https://cdn.example/edge/node1/${expectedHash}/${expectedShortExp}/group/clip.mp4/master.m3u8`,
+    );
+  });
+
+  it("leaves non-matching origins, prefixes, shallow paths, and traversal segments unchanged", () => {
+    const cases = [
+      "https://other.example/edge/node1/group/clip.mp4/master.m3u8",
+      "https://cdn.example/other/node1/group/clip.mp4/master.m3u8",
+      "https://cdn.example/edge/node1/master.m3u8",
+      "https://cdn.example/edge/node1/%2e%2e/clip.mp4/master.m3u8",
+      "https://cdn.example/edge/node1/group/a%2fb/master.m3u8",
+    ];
+    for (const input of cases) {
+      expect(signExternalVodContentUrl(input, [rule], nowMs)).toBe(input);
+    }
+  });
+
+  it("supports static root and multi-segment prefixes via signVodContentUrl", () => {
+    const rootRule: ExternalVodSigningRule = {
+      origin: "https://cdn.example",
+      pathPrefix: "/",
+      scheme: "nginx-secure-link",
+      secret,
+      ttlSeconds: 3600,
+    };
+    const input = "https://cdn.example/clip.mp4/master.m3u8";
+    const signed = signVodContentUrl(
+      input,
+      null,
+      "https://host.example",
+      [rootRule],
+      nowMs,
+    );
+    const exp = Math.ceil((nowMs / 1000 + 3600) / 3600) * 3600;
+    const hash = createHash("md5")
+      .update(`${exp}/clip.mp4 ${secret}`)
+      .digest("base64url");
+    expect(signed).toBe(
+      `https://cdn.example/${hash}/${exp}/clip.mp4/master.m3u8`,
+    );
+  });
+
+  it("does not override deployment VOD origin signing for /vod/ paths", () => {
+    const input = "https://host.example/vod/uploads/u1/abc.mp4/master.m3u8";
+    const conflictingRule: ExternalVodSigningRule = {
+      origin: "https://host.example",
+      pathPrefix: "/vod/",
+      scheme: "nginx-secure-link",
+      secret,
+      ttlSeconds: 3600,
+    };
+    const signed = signVodContentUrl(
+      input,
+      key,
+      "https://host.example",
+      [conflictingRule],
+      nowMs,
+    );
+    const token =
+      /^https:\/\/host\.example\/vod\/([^/]+)\/uploads\/u1\/abc\.mp4\/master\.m3u8$/.exec(
+        signed,
+      )?.[1] ?? "";
+    expect(verifyVodToken(token, key, nowMs)).toBe(true);
+  });
+
+  it("can sign non-/vod/ paths on the deployment VOD origin via external rules", () => {
+    const input = "https://host.example/archive/node1/clip.mp4/master.m3u8";
+    const archiveRule: ExternalVodSigningRule = {
+      origin: "https://host.example",
+      pathPrefix: "/archive/*/",
+      scheme: "nginx-secure-link",
+      secret,
+      ttlSeconds: 3600,
+    };
+    const signed = signVodContentUrl(
+      input,
+      null,
+      "https://host.example",
+      [archiveRule],
+      nowMs,
+    );
+    const exp = Math.ceil((nowMs / 1000 + 3600) / 3600) * 3600;
+    const hash = createHash("md5")
+      .update(`${exp}/archive/node1/clip.mp4 ${secret}`)
+      .digest("base64url");
+    expect(signed).toBe(
+      `https://host.example/archive/node1/${hash}/${exp}/clip.mp4/master.m3u8`,
+    );
   });
 });

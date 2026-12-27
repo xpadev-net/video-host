@@ -62,6 +62,42 @@ const origins = z
   )
   .pipe(z.array(origin));
 
+export const ExternalVodSigningRuleSchema = z.object({
+  origin,
+  pathPrefix: z
+    .string()
+    .refine(
+      (value) =>
+        value.startsWith("/") &&
+        value.endsWith("/") &&
+        !value.includes("?") &&
+        !value.includes("#") &&
+        !value.includes("//") &&
+        value.split("/").every((seg) => seg !== ".." && seg !== "."),
+      "Expected a normalized path prefix starting and ending with '/'",
+    )
+    .refine(
+      (value) =>
+        value
+          .slice(1, -1)
+          .split("/")
+          .filter(Boolean)
+          .every((seg) => seg === "*" || !seg.includes("*")),
+      "Wildcards in pathPrefix must occupy a whole segment ('*')",
+    ),
+  scheme: z.enum(["nginx-secure-link"]).default("nginx-secure-link"),
+  secret: z.string().min(1),
+  ttlSeconds: z
+    .number()
+    .int()
+    .positive()
+    .max(24 * 3600)
+    .default(6 * 3600),
+});
+export type ExternalVodSigningRule = z.infer<
+  typeof ExternalVodSigningRuleSchema
+>;
+
 export const BackendEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]),
   DATABASE_URL: z
@@ -101,6 +137,35 @@ export const BackendEnvSchema = z.object({
   // this origin receive playback tokens; externally managed URLs in
   // MovieVariant.contentUrl (for example another CDN) are returned verbatim.
   VOD_BASE_URL: origin,
+  // Optional JSON array of signing rules for externally managed VOD origins.
+  // Each rule matches an exact origin and pathPrefix (single-segment '*' wildcards allowed).
+  EXTERNAL_VOD_SIGNING_RULES: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return [];
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(value);
+      } catch {
+        ctx.addIssue({
+          code: "custom",
+          message: "Expected valid JSON array for EXTERNAL_VOD_SIGNING_RULES",
+        });
+        return z.NEVER;
+      }
+      const result = z.array(ExternalVodSigningRuleSchema).safeParse(parsed);
+      if (!result.success) {
+        for (const issue of result.error.issues) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Invalid EXTERNAL_VOD_SIGNING_RULES entry (${issue.path.join(".") || "rule"}): ${issue.message}`,
+          });
+        }
+        return z.NEVER;
+      }
+      return result.data;
+    }),
   // Transitional: also serve VOD mapping requests that carry no playback
   // token, for the duration of a rolling deploy from pre-token releases.
   VOD_ALLOW_UNSIGNED: z
@@ -260,6 +325,23 @@ export const EnvSchema = z.preprocess(
           "VOD_INTERNAL_SECRET must be at least 32 characters in production",
         );
       }
+      for (const rule of env.EXTERNAL_VOD_SIGNING_RULES) {
+        if (!rule.origin.startsWith("https://")) {
+          issue(
+            "EXTERNAL_VOD_SIGNING_RULES origins must use https:// in production",
+          );
+        }
+        if (rule.secret.startsWith("CHANGE_ME")) {
+          issue(
+            "EXTERNAL_VOD_SIGNING_RULES cannot use CHANGE_ME placeholder secrets",
+          );
+        }
+        if (rule.secret.length < 32) {
+          issue(
+            "EXTERNAL_VOD_SIGNING_RULES secrets must be at least 32 characters in production",
+          );
+        }
+      }
       if (
         ![
           env.BETTER_AUTH_URL,
@@ -374,6 +456,7 @@ export const {
   CALLBACK_SECRET,
   VOD_INTERNAL_SECRET,
   VOD_BASE_URL,
+  EXTERNAL_VOD_SIGNING_RULES,
   VOD_ALLOW_UNSIGNED,
   OTEL_EXPORTER_OTLP_ENDPOINT,
   OTEL_EXPORTER_OTLP_METRICS_ENDPOINT,

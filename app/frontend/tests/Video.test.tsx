@@ -55,11 +55,11 @@ vi.mock("@/lib/api-origin", () => ({ isApiUrl: () => false }));
 
 import { Video } from "@/components/Player/Shared/Video";
 
-const movieWith = (contentUrl: string) =>
+const movieWith = (contentUrl: string, id = "m1", variantId = "original") =>
   ({
-    id: "m1",
+    id,
     title: "Movie",
-    variants: [{ variantId: "original", contentUrl, status: "READY" }],
+    variants: [{ variantId, contentUrl, status: "READY" }],
   }) as never;
 
 const url = (token: string) =>
@@ -104,10 +104,39 @@ describe("Video", () => {
   });
 
   it("loads a different movie from scratch and destroys the old instance", () => {
-    const { rerender } = renderVideo(movieWith(url("1.a")));
-    rerender(movieWith("https://host/vod/1.a/uploads/u/other.mp4/master.m3u8"));
+    const { rerender } = renderVideo(movieWith(url("1.a"), "m1"));
+    rerender(
+      movieWith("https://host/vod/1.a/uploads/u/other.mp4/master.m3u8", "m2"),
+    );
     expect(hlsMock.instances).toHaveLength(2);
     expect(hlsMock.instances[0].destroy).toHaveBeenCalled();
+    expect(hlsMock.instances[1].config.startPosition).toBe(-1);
+  });
+
+  it("does not resume playback across different movies with similar /vod/ paths", () => {
+    const { rerender, videoRef } = renderVideo(
+      movieWith(
+        "https://cdn.example/edge/node1/vod/sourceA/clip.mp4/master.m3u8",
+        "m1",
+      ),
+    );
+    const video = videoRef.current;
+    if (!video) throw new Error("no video element");
+    Object.defineProperty(video, "currentTime", {
+      value: 42,
+      configurable: true,
+      writable: true,
+    });
+    act(() => {
+      video.dispatchEvent(new Event("timeupdate"));
+    });
+    rerender(
+      movieWith(
+        "https://cdn.example/edge/node1/vod/sourceB/clip.mp4/master.m3u8",
+        "m2",
+      ),
+    );
+    expect(hlsMock.instances).toHaveLength(2);
     expect(hlsMock.instances[1].config.startPosition).toBe(-1);
   });
 
@@ -162,8 +191,10 @@ describe("Video", () => {
     });
     // Token rotation registers a resume callback; the user then leaves for
     // another movie before metadata arrives.
-    rerender(movieWith(url("2.b")));
-    rerender(movieWith("https://host/vod/9.z/uploads/u/other.mp4/master.m3u8"));
+    rerender(movieWith(url("2.b"), "m1"));
+    rerender(
+      movieWith("https://host/vod/9.z/uploads/u/other.mp4/master.m3u8", "m2"),
+    );
     (video as unknown as { currentTime: number }).currentTime = 0;
     act(() => {
       video.dispatchEvent(new Event("loadedmetadata"));
