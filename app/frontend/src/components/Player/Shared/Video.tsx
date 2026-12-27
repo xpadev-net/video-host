@@ -49,9 +49,9 @@ const Video = ({ className, videoRef, movie }: props) => {
   const setAudioTracks = useSetAtom(AudioTracksAtom);
   const setAudioTrackId = useSetAtom(AudioTrackIdAtom);
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
-  // The URL the current source was loaded from. A ref, not state: it must not
-  // retrigger the loading effect that sets it.
-  const loadedUrlRef = useRef("");
+  // The logical source identity (movie + variant) currently loaded. A ref,
+  // not state: it must not retrigger the loading effect that sets it.
+  const loadedSourceKeyRef = useRef("");
 
   const hlsRef = useRef<Hls | null>(null);
   const lastHistorySaveRef = useRef({ at: 0, movieId: "", watched: -1 });
@@ -358,17 +358,20 @@ const Video = ({ className, videoRef, movie }: props) => {
     videoEl.muted = configMuted;
   }, [configMuted, videoEl]);
 
-  const contentUrl = movie?.variants[0]?.contentUrl;
+  const variant = movie?.variants[0];
+  const contentUrl = variant?.contentUrl;
+  const sourceKey =
+    movie && contentUrl ? JSON.stringify([movie.id, variant.variantId]) : "";
 
-  // Depends only on the element and the source URL string, so a new `movie`
-  // object (SWR revalidation, ...) cannot recreate the player.
+  // Depends only on the element, logical source identity, and source URL string,
+  // so a new `movie` object (SWR revalidation, ...) cannot recreate the player.
   useEffect(() => {
     if (!videoEl) return;
     // Errors belong to the source that produced them; clear them for every new
     // source, including an empty one (e.g. a movie still uploading).
     setState((pv) => (pv.error ? { ...pv, error: null } : pv));
     if (!contentUrl) {
-      loadedUrlRef.current = "";
+      loadedSourceKeyRef.current = "";
       selectedAudioTrackRef.current = -1;
       setAudioTracks([]);
       setAudioTrackId(-1);
@@ -376,16 +379,15 @@ const Video = ({ className, videoRef, movie }: props) => {
       return;
     }
 
-    // Same media under a rotated token: continue from where playback is.
-    const previousUrl = loadedUrlRef.current;
+    // Same movie/variant under a rotated token: continue from where playback is.
     const sameSource =
-      previousUrl !== "" && sameVodSource(contentUrl, previousUrl);
+      sourceKey !== "" && sourceKey === loadedSourceKeyRef.current;
     const resumeAt = sameSource ? lastPlaybackTimeRef.current : 0;
     if (!sameSource) {
       selectedAudioTrackRef.current = -1;
       lastPlaybackTimeRef.current = 0;
     }
-    loadedUrlRef.current = contentUrl;
+    loadedSourceKeyRef.current = sourceKey;
 
     const unload = loadVideo(
       videoEl,
@@ -400,6 +402,7 @@ const Video = ({ className, videoRef, movie }: props) => {
     };
   }, [
     videoEl,
+    sourceKey,
     contentUrl,
     loadVideo,
     setHls,
@@ -426,13 +429,5 @@ const Video = ({ className, videoRef, movie }: props) => {
     />
   );
 };
-
-// Playback URLs embed a short-lived token (/vod/<token>/<key>/...) that
-// rotates hourly; the same movie must not look like a new source when only
-// the token changed, or the position would reset.
-const stripVodToken = (contentUrl: string): string =>
-  contentUrl.replace(/(\/vod\/)[^/]+\//, "$1");
-const sameVodSource = (a: string, b: string): boolean =>
-  stripVodToken(a) === stripVodToken(b);
 
 export { Video };

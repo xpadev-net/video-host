@@ -237,4 +237,73 @@ describe("authentication environment", () => {
       ).success,
     ).toBe(true);
   });
+  it("parses and validates EXTERNAL_VOD_SIGNING_RULES", () => {
+    expect(EnvSchema.parse(production()).EXTERNAL_VOD_SIGNING_RULES).toEqual(
+      [],
+    );
+    const valid = JSON.stringify([
+      {
+        origin: "https://cdn.example.com",
+        pathPrefix: "/media/*/",
+        secret: "synthetic-external-secret-0123456789abcdef",
+      },
+    ]);
+    expect(
+      EnvSchema.parse(production({ EXTERNAL_VOD_SIGNING_RULES: valid }))
+        .EXTERNAL_VOD_SIGNING_RULES,
+    ).toEqual([
+      {
+        origin: "https://cdn.example.com",
+        pathPrefix: "/media/*/",
+        scheme: "nginx-secure-link",
+        secret: "synthetic-external-secret-0123456789abcdef",
+        ttlSeconds: 21600,
+      },
+    ]);
+    const invalidCases = [
+      "not-json",
+      JSON.stringify({ origin: "https://cdn.example.com" }),
+      JSON.stringify([
+        {
+          origin: "http://cdn.example.com",
+          pathPrefix: "/media/",
+          secret: "synthetic-external-secret-0123456789abcdef",
+        },
+      ]),
+      JSON.stringify([
+        {
+          origin: "https://cdn.example.com",
+          pathPrefix: "/media",
+          secret: "synthetic-external-secret-0123456789abcdef",
+        },
+      ]),
+      JSON.stringify([
+        {
+          origin: "https://cdn.example.com",
+          pathPrefix: "/media-*/",
+          secret: "synthetic-external-secret-0123456789abcdef",
+        },
+      ]),
+      JSON.stringify([
+        {
+          origin: "https://cdn.example.com",
+          pathPrefix: "/media/",
+          secret: "too-short",
+        },
+      ]),
+      JSON.stringify([
+        {
+          origin: "https://cdn.example.com",
+          pathPrefix: "/media/",
+          secret: "CHANGE_ME_synthetic_placeholder_secret_123456",
+        },
+      ]),
+    ];
+    for (const rules of invalidCases) {
+      expect(
+        EnvSchema.safeParse(production({ EXTERNAL_VOD_SIGNING_RULES: rules }))
+          .success,
+      ).toBe(false);
+    }
+  });
 });
