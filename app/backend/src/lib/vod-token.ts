@@ -259,18 +259,22 @@ export const createVodThumbnailUrl = (
 export const signVodThumbnailUrl = (
   thumbnailUrl?: string | null,
   vodBaseUrl = VOD_BASE_URL,
+  externalRules: readonly ExternalVodSigningRule[] = EXTERNAL_VOD_SIGNING_RULES,
+  nowMs = Date.now(),
 ): string | null => {
   if (!thumbnailUrl) return thumbnailUrl ?? null;
   try {
     const url = new URL(thumbnailUrl);
     const marker = "/vod/thumbnail/";
-    if (!isDeploymentVodUrl(url, vodBaseUrl, marker)) return thumbnailUrl;
+    if (!isDeploymentVodUrl(url, vodBaseUrl, marker)) {
+      return signExternalVodContentUrl(thumbnailUrl, externalRules, nowMs);
+    }
     const index = url.pathname.indexOf(marker);
     const encodedKey = url.pathname.slice(index + marker.length);
     const key = encodedKey.split("/").map(decodeURIComponent).join("/");
     if (!key) return thumbnailUrl;
     const prefix = url.pathname.slice(0, index + marker.length);
-    const token = createVodToken(key);
+    const token = createVodToken(key, nowMs);
     const path = key.split("/").map(encodeURIComponent).join("/");
     return `${url.origin}${prefix}${token}/${path}`;
   } catch {
