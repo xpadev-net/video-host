@@ -118,17 +118,23 @@ const matchPrefixPattern = (
 
   if (pathSegments.length <= patternSegments.length) return null;
 
-  for (let i = 0; i < patternSegments.length; i += 1) {
-    const pattern = patternSegments[i];
-    const actual = pathSegments[i];
-    if (pattern !== "*" && pattern !== actual) {
-      return null;
-    }
-  }
-
   const matchedPrefixSegments = pathSegments.slice(0, patternSegments.length);
   const decodedPrefixSegments = decodePathSegments(matchedPrefixSegments);
   if (!decodedPrefixSegments) return null;
+
+  for (let i = 0; i < patternSegments.length; i += 1) {
+    const pattern = patternSegments[i];
+    if (pattern === "*") continue;
+    let decodedPattern: string;
+    try {
+      decodedPattern = decodeURIComponent(pattern);
+    } catch {
+      return null;
+    }
+    if (decodedPattern !== decodedPrefixSegments[i]) {
+      return null;
+    }
+  }
 
   return {
     encodedPrefix:
@@ -163,7 +169,13 @@ export const signExternalVodContentUrl = (
   }
 
   for (const rule of rules) {
-    if (rule.origin !== url.origin) continue;
+    let ruleOrigin: string;
+    try {
+      ruleOrigin = new URL(rule.origin).origin;
+    } catch {
+      continue;
+    }
+    if (ruleOrigin !== url.origin) continue;
     const matched = matchPrefixPattern(url.pathname, rule.pathPrefix);
     if (!matched || matched.restSegments.length < 2) continue;
 

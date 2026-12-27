@@ -134,6 +134,37 @@ describe("signExternalVodContentUrl", () => {
     );
   });
 
+  it("normalizes rule origins before matching", () => {
+    const unnormalizedRule: ExternalVodSigningRule = {
+      ...rule,
+      origin: "https://CDN.EXAMPLE:443/",
+    };
+    const input = "https://cdn.example/edge/node1/group/clip.mp4/master.m3u8";
+    const signed = signExternalVodContentUrl(input, [unnormalizedRule], nowMs);
+    const expectedHash = createHash("md5")
+      .update(`${expectedExp}/edge/node1/group/clip.mp4 ${secret}`)
+      .digest("base64url");
+    expect(signed).toBe(
+      `https://cdn.example/edge/node1/${expectedHash}/${expectedExp}/group/clip.mp4/master.m3u8`,
+    );
+  });
+
+  it("matches literal non-ASCII and space pathPrefix segments against encoded URLs", () => {
+    const unicodeRule: ExternalVodSigningRule = {
+      ...rule,
+      pathPrefix: "/動画/my media/*/",
+    };
+    const input =
+      "https://cdn.example/動画/my media/node1/group/clip.mp4/master.m3u8";
+    const signed = signExternalVodContentUrl(input, [unicodeRule], nowMs);
+    const expectedHash = createHash("md5")
+      .update(`${expectedExp}/動画/my media/node1/group/clip.mp4 ${secret}`)
+      .digest("base64url");
+    expect(signed).toBe(
+      `https://cdn.example/%E5%8B%95%E7%94%BB/my%20media/node1/${expectedHash}/${expectedExp}/group/clip.mp4/master.m3u8`,
+    );
+  });
+
   it("keeps the token stable within an hour", () => {
     const input = "https://cdn.example/edge/node1/group/clip.mp4/master.m3u8";
     expect(signExternalVodContentUrl(input, [rule], 10_000)).toBe(
