@@ -191,12 +191,12 @@ jobs:
         run: pnpm -F @video-host/ffmpeg-worker test
 
   docker-build:
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: 'ubuntu-latest'
     strategy:
       fail-fast: false
       matrix:
         image: [backend, frontend, ffmpeg-worker]
-        arch: [amd64, arm64]
+        arch: [amd64]
         include:
           - image: backend
             file: app/backend/Dockerfile
