@@ -96,6 +96,29 @@ describe("signVodThumbnailUrl", () => {
       "https://cdn.example/archive/vod/thumbnail/media/clip.mp4.jpg";
     expect(signVodThumbnailUrl(external)).toBe(external);
   });
+
+  it("signs external thumbnail URLs matching EXTERNAL_VOD_SIGNING_RULES", () => {
+    const secret = "synthetic-external-secret-0123456789";
+    const rule: ExternalVodSigningRule = {
+      origin: "https://cdn.example",
+      pathPrefix: "/edge/*/",
+      scheme: "nginx-secure-link",
+      secret,
+      ttlSeconds: 6 * 3600,
+    };
+    const nowMs = 1_700_000_000_000;
+    const exp = Math.ceil((nowMs / 1000 + 6 * 3600) / 3600) * 3600;
+    const hash = createHash("md5")
+      .update(`${exp}/edge/node1/group/clip.mp4 ${secret}`)
+      .digest("base64url");
+    const thumbnail =
+      "https://cdn.example/edge/node1/group/clip.mp4/thumb-5000.jpg";
+    expect(
+      signVodThumbnailUrl(thumbnail, "https://host.example", [rule], nowMs),
+    ).toBe(
+      `https://cdn.example/edge/node1/${hash}/${exp}/group/clip.mp4/thumb-5000.jpg`,
+    );
+  });
 });
 
 describe("signExternalVodContentUrl", () => {
