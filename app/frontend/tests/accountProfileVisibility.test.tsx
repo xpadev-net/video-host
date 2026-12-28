@@ -42,7 +42,7 @@ describe("common profile visibility", () => {
       target: { value: "PRIVATE" },
     });
     expect(screen.getByText("閲覧者管理")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "公開設定を保存" }));
+    fireEvent.click(screen.getByRole("button", { name: "プロフィールを保存" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(mocks.patch).toHaveBeenCalledWith(
       { json: { visibility: "PRIVATE" } },
@@ -58,7 +58,7 @@ describe("common profile visibility", () => {
         onSaved={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "公開設定を保存" }));
+    fireEvent.click(screen.getByRole("button", { name: "プロフィールを保存" }));
     await waitFor(() =>
       expect(mocks.patch).toHaveBeenCalledWith(
         { json: { visibility: "PUBLIC" } },

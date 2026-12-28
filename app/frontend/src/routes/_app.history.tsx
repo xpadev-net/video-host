@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAtom } from "jotai";
-
+import { History } from "lucide-react";
 import { useHistoryAtom } from "@/atoms/WatchedHistory";
 import { ImageWithFallback } from "@/components/ImageWithFallback";
+import { Button } from "@/components/ui/button";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { SiteName } from "@/contexts/env";
 import { time2str } from "@/libraries/time";
 
@@ -18,26 +20,34 @@ function HistoryRoute() {
   );
 
   return (
-    <main className="mx-auto max-w-[1070px] p-4">
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-[var(--color-text)]">
-          視聴履歴
-        </h1>
-        {historyList.length > 0 && (
-          <button
-            type="button"
-            className="rounded-lg px-3 py-2 text-sm text-[var(--color-sub-text)] hover:bg-[var(--color-hover)] hover:text-[var(--color-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
-            onClick={() => setHistory({})}
-          >
-            履歴をクリア
-          </button>
-        )}
-      </div>
+    <main className="mx-auto max-w-[1070px] p-4 md:p-6">
+      <PageHeader
+        title="視聴履歴"
+        action={
+          historyList.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-muted-foreground"
+              onClick={() => setHistory({})}
+            >
+              履歴をクリア
+            </Button>
+          )
+        }
+      />
 
       {historyList.length === 0 ? (
-        <p className="rounded-xl bg-[var(--color-secondary-background)] p-6 text-center text-[var(--color-sub-text)]">
-          視聴履歴はありません
-        </p>
+        <PageState
+          icon={<History className="size-10" />}
+          title="視聴履歴はありません"
+          description="動画を再生すると、ここに履歴が表示されます。"
+          action={
+            <Button asChild>
+              <Link to="/">動画を探す</Link>
+            </Button>
+          }
+        />
       ) : (
         <ul className="flex flex-col gap-2">
           {historyList.map((entry) => (

@@ -6,6 +6,8 @@ import type { Env } from "@/@types/hono";
 const database = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
   authUser: {
+    count: vi.fn(),
+    findUnique: vi.fn(),
     update: vi.fn(),
     findMany: vi.fn(),
     create: vi.fn(),
@@ -48,7 +50,9 @@ const post = (data: unknown): RequestInit => ({
 });
 beforeEach(() => {
   vi.clearAllMocks();
-  database.$transaction.mockImplementation((fn) => fn(database));
+  database.$transaction.mockImplementation((operation) =>
+    Array.isArray(operation) ? Promise.all(operation) : operation(database),
+  );
 });
 describe("accounts and profiles", () => {
   it("returns account identity without a profile or administrator role", async () => {
@@ -60,23 +64,114 @@ describe("accounts and profiles", () => {
       role: "USER",
     });
   });
-  it("lists common accounts with their profiles without exposing credentials", async () => {
-    database.authUser.findMany.mockResolvedValue([
-      {
-        id: "account",
-        name: "Account",
-        profiles: [{ id: "profile", username: "profile" }],
-      },
+  it.each(["/accounts", "/accounts/other"])(
+    "requires admin access for %s",
+    async (path) => {
+      expect((await app().request(path)).status).toBe(403);
+      expect(database.authUser.count).not.toHaveBeenCalled();
+      expect(database.authUser.findMany).not.toHaveBeenCalled();
+      expect(database.authUser.findUnique).not.toHaveBeenCalled();
+    },
+  );
+  it("returns a bounded page of account summaries without loading profile rows", async () => {
+    const account = {
+      id: "a",
+      name: "Shared",
+      role: "USER",
+      createdAt: "2026-01-01",
+    };
+    database.authUser.count.mockResolvedValueOnce(52);
+    database.authUser.findMany.mockResolvedValueOnce([
+      { ...account, _count: { profiles: 3 } },
     ]);
-    const response = await app("ADMIN").request("/accounts");
+    const response = await app("ADMIN", false).request("/accounts");
     expect(response.status).toBe(200);
-    expect(database.authUser.findMany.mock.calls[0][0].select).toEqual({
-      id: true,
-      name: true,
-      role: true,
-      createdAt: true,
-      profiles: { select: { id: true, name: true, username: true } },
+    expect((await response.json()).data).toEqual({
+      page: 1,
+      limit: 20,
+      totalCount: 52,
+      items: [{ ...account, profileCount: 3 }],
     });
+    expect(database.authUser.findMany).toHaveBeenCalledWith({
+      where: {},
+      skip: 0,
+      take: 20,
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        createdAt: true,
+        _count: { select: { profiles: true } },
+      },
+    });
+  });
+  it("filters account and profile fields before counting and paging", async () => {
+    database.authUser.count.mockResolvedValueOnce(23);
+    database.authUser.findMany.mockResolvedValueOnce([]);
+    const response = await app("ADMIN").request(
+      "/accounts?q=%20abc_def%20&page=4&limit=10",
+    );
+    expect((await response.json()).data).toEqual({
+      page: 4,
+      limit: 10,
+      items: [],
+      totalCount: 23,
+    });
+    const contains = "abc\\_def";
+    const where = {
+      OR: [
+        { id: { contains } },
+        { name: { contains } },
+        {
+          profiles: {
+            some: { OR: [{ name: { contains } }, { username: { contains } }] },
+          },
+        },
+      ],
+    };
+    expect(database.authUser.count).toHaveBeenCalledWith({ where });
+    expect(database.authUser.findMany.mock.calls[0][0]).toMatchObject({
+      where,
+      skip: 30,
+      take: 10,
+    });
+  });
+  it.each([
+    "page=0",
+    "page=1.5",
+    "page=2147483647",
+    "limit=0",
+    "limit=201",
+    `q=${"a".repeat(192)}`,
+  ])("rejects invalid directory input %s", async (query) => {
+    expect((await app("ADMIN").request(`/accounts?${query}`)).status).toBe(400);
+    expect(database.authUser.findMany).not.toHaveBeenCalled();
+    expect(database.authUser.count).not.toHaveBeenCalled();
+  });
+  it("loads profiles for the requested account only and reports missing targets", async () => {
+    const account = {
+      id: "target",
+      name: "Account",
+      profiles: [{ id: "a", name: "A", username: "aaa" }],
+    };
+    database.authUser.findUnique
+      .mockResolvedValueOnce(account)
+      .mockResolvedValueOnce(null);
+    const server = app("ADMIN", false);
+    const response = await server.request("/accounts/target");
+    expect((await response.json()).data).toEqual(account);
+    expect(database.authUser.findUnique).toHaveBeenCalledWith({
+      where: { id: "target" },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        createdAt: true,
+        profiles: { select: { id: true, name: true, username: true } },
+      },
+    });
+    expect((await server.request("/accounts/missing")).status).toBe(404);
   });
   it("creates an account and its first profile together", async () => {
     database.authUser.create.mockResolvedValue({

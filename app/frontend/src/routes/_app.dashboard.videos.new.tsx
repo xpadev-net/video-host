@@ -12,8 +12,12 @@ import {
   useState,
 } from "react";
 import { uploadSelectionLockedAtom } from "@/atoms/SelectedAccount";
+import { useManagementLinks } from "@/components/Admin/ManagedLink";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
 import { useConfirm } from "@/components/Feedback/FeedbackProvider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { useUpload } from "@/hooks/useUpload";
 import { useSelf } from "@/hooks/useUser";
 import { authClient } from "@/lib/auth-client";
@@ -24,7 +28,8 @@ export const Route = createFileRoute("/_app/dashboard/videos/new")({
   component: NewVideoPage,
 });
 
-function NewVideoPage() {
+export function NewVideoPage() {
+  const links = useManagementLinks("videos");
   const confirm = useConfirm();
   const { data: user, isLoading: isUserLoading } = useSelf();
   const { data: authSession } = authClient.useSession();
@@ -464,222 +469,230 @@ function NewVideoPage() {
   }
 
   if (!user) {
-    return <div>ログインしてください</div>;
+    return <PageState title="ログインしてください" />;
   }
 
   return (
-    <>
-      <div className="upload-page">
-        <h1>動画をアップロード</h1>
-        <form onSubmit={handleSubmit} className="upload-form">
-          {!movieId || isBusy ? (
-            <div className="form-group">
-              <label htmlFor="video-file">動画ファイル</label>
-              <button
-                type="button"
-                className="file-drop-zone"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isBusy}
-              >
-                {file ? (
-                  <div className="file-info">
-                    <Film aria-hidden="true" className="file-icon" />
-                    <span className="file-name">{file.name}</span>
-                    <span className="file-size">
-                      ({(file.size / 1024 / 1024).toFixed(2)} MB)
-                    </span>
-                  </div>
-                ) : (
-                  <div className="file-placeholder">
-                    <span>クリックして動画を選択</span>
-                  </div>
-                )}
-              </button>
-            </div>
-          ) : null}
-          <input
-            ref={fileInputRef}
-            id="video-file"
-            type="file"
-            accept="video/*"
-            onChange={(e) => void handleFileChange(e)}
-            disabled={isBusy || savePending}
-            hidden
-          />
-
-          {movieId && isBusy && (
-            <div className="flex flex-col gap-3">
-              <div className="text-sm text-muted-foreground">
-                {uploadState.phase === "uploading" &&
-                  `アップロード中 (${uploadState.progress}%)`}
-                {(uploadState.phase === "creating" ||
-                  uploadState.phase === "completing") &&
-                  "アップロード処理中..."}
-              </div>
-              <div className="relative h-2 overflow-hidden rounded bg-background">
-                <div
-                  className="h-full bg-primary transition-[width]"
-                  style={{ width: `${uploadState.progress}%` }}
-                />
-              </div>
-              {uploadState.phase === "uploading" && (
-                <button
-                  type="button"
-                  className="self-start cursor-pointer rounded-md border border-border bg-transparent px-3.5 py-1.5 text-[0.8rem] text-muted-foreground hover:border-[#ef4444] hover:text-[#ef4444]"
-                  onClick={() => void handleCancelUpload()}
-                >
-                  アップロードをキャンセル
-                </button>
-              )}
-            </div>
-          )}
-
-          {isDone && (
-            <div
-              className="rounded-lg border border-green-500/40 bg-green-500/10 px-5 py-4 text-green-500"
-              aria-live="polite"
-            >
-              アップロードが完了しました。エンコードはバックグラウンドで継続さ
-              れます。このページを離れても問題ありません。
-              <div className="mt-3 flex gap-4">
-                <Link
-                  to="/dashboard/videos/$id/edit"
-                  params={{ id: movieId ?? "" }}
-                  className="font-medium text-green-500"
-                  onClick={preventLeavingWithUnsavedChanges}
-                >
-                  動画ページへ
-                </Link>
-                <Link
-                  to="/dashboard/videos"
-                  className="font-medium text-green-500"
-                  onClick={preventLeavingWithUnsavedChanges}
-                >
-                  動画一覧へ
-                </Link>
-                <button
-                  type="button"
-                  className="font-medium text-green-500"
-                  onClick={handleStartNextUpload}
-                  disabled={savePending || isSaving || !saved}
-                >
-                  次の動画をアップロード
-                </button>
-              </div>
-            </div>
-          )}
-
-          {uploadState.phase === "error" && (
-            <div className="error-message">
-              {uploadState.error ?? "アップロードに失敗しました"}
-              <button
-                type="button"
-                className="shrink-0 cursor-pointer rounded-md border border-[#ef4444] bg-transparent px-3.5 py-1.5 text-[0.8rem] text-[#ef4444] hover:bg-[rgba(239,68,68,0.15)]"
-                onClick={() => void handleRetryUpload()}
-              >
-                再試行
-              </button>
-            </div>
-          )}
-
-          {cancelDeleteFailed && (
+    <div className="management-editor">
+      <PageHeader title="動画をアップロード" />
+      <form onSubmit={handleSubmit} className="management-form">
+        {!movieId || isBusy ? (
+          <div className="management-field">
+            <label htmlFor="video-file">動画ファイル</label>
             <button
               type="button"
-              className="self-start cursor-pointer rounded-md border border-[#ef4444] bg-transparent px-3.5 py-1.5 text-[0.8rem] text-[#ef4444] hover:bg-[rgba(239,68,68,0.15)]"
-              onClick={() => void handleRetryCancelDelete()}
-              disabled={cancelDeletePending}
+              className="flex min-h-36 w-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-input px-4 py-6 text-muted-foreground transition-colors hover:border-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isBusy}
             >
-              {cancelDeletePending ? "削除中..." : "キャンセルを再試行"}
-            </button>
-          )}
-
-          {movieId && (
-            <>
-              <div className="form-group">
-                <label htmlFor="title">タイトル</label>
-                <input
-                  id="title"
-                  type="text"
-                  value={title}
-                  onChange={(e) => {
-                    const nextTitle = e.target.value;
-                    metadataRef.current = {
-                      ...metadataRef.current,
-                      title: nextTitle,
-                    };
-                    setTitle(nextTitle);
-                    setSaved(false);
-                  }}
-                  placeholder="動画のタイトルを入力"
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="description">説明</label>
-                <textarea
-                  id="description"
-                  value={description}
-                  onChange={(e) => {
-                    const nextDescription = e.target.value;
-                    metadataRef.current = {
-                      ...metadataRef.current,
-                      description: nextDescription,
-                    };
-                    setDescription(nextDescription);
-                    setSaved(false);
-                  }}
-                  placeholder="動画の説明を入力（任意）"
-                  rows={4}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="visibility">公開設定</label>
-                <select
-                  id="visibility"
-                  value={visibility}
-                  onChange={(e) => {
-                    const nextVisibility = e.target.value as Visibility;
-                    metadataRef.current = {
-                      ...metadataRef.current,
-                      visibility: nextVisibility,
-                    };
-                    setVisibility(nextVisibility);
-                    setSaved(false);
-                  }}
-                >
-                  <option value="PUBLIC">公開</option>
-                  <option value="UNLISTED">限定公開</option>
-                  <option value="LIMITED">指定ユーザー公開</option>
-                  <option value="PRIVATE">非公開</option>
-                </select>
-                <p className="m-0 text-[0.8rem] text-muted-foreground">
-                  エンコードが完了するまでは設定に関わらず非公開になります
-                </p>
-              </div>
-
-              {visibility === "LIMITED" && (
-                <p className="m-0 text-[0.8rem] text-muted-foreground">
-                  指定ユーザーへの招待は保存後、動画編集画面から行えます
-                </p>
+              {file ? (
+                <div className="flex min-w-0 flex-col items-center gap-2">
+                  <Film aria-hidden="true" className="size-6" />
+                  <span className="text-foreground font-medium">
+                    {file.name}
+                  </span>
+                  <span className="text-xs">
+                    ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                  </span>
+                </div>
+              ) : (
+                <span className="flex flex-col items-center gap-2">
+                  <Film aria-hidden="true" />
+                  クリックして動画を選択
+                </span>
               )}
+            </button>
+          </div>
+        ) : null}
+        <input
+          ref={fileInputRef}
+          id="video-file"
+          type="file"
+          accept="video/*"
+          onChange={(e) => void handleFileChange(e)}
+          disabled={isBusy || savePending}
+          hidden
+        />
 
-              {error && <div className="error-message">{error}</div>}
+        {movieId && isBusy && (
+          <div className="flex flex-col gap-3">
+            <div className="text-sm text-muted-foreground">
+              {uploadState.phase === "uploading" &&
+                `アップロード中 (${uploadState.progress}%)`}
+              {(uploadState.phase === "creating" ||
+                uploadState.phase === "completing") &&
+                "アップロード処理中..."}
+            </div>
+            <div className="relative h-2 overflow-hidden rounded bg-muted">
+              <div
+                className="h-full bg-primary transition-[width]"
+                style={{ width: `${uploadState.progress}%` }}
+              />
+            </div>
+            {uploadState.phase === "uploading" && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="self-start"
+                onClick={() => void handleCancelUpload()}
+              >
+                アップロードをキャンセル
+              </Button>
+            )}
+          </div>
+        )}
 
-              <div className="form-actions">
-                <button
-                  type="submit"
-                  disabled={!title.trim() || isSaving}
-                  className="submit-button"
-                >
-                  {isSaving ? "保存中..." : saved ? "保存済み" : "保存"}
-                </button>
+        {isDone && (
+          <div className="rounded-lg border bg-muted/50 p-4" aria-live="polite">
+            アップロードが完了しました。エンコードはバックグラウンドで継続さ
+            れます。このページを離れても問題ありません。
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Link
+                {...links.edit(movieId ?? "")}
+                className="font-medium underline underline-offset-4"
+                onClick={preventLeavingWithUnsavedChanges}
+              >
+                動画ページへ
+              </Link>
+              <Link
+                {...links.list}
+                className="font-medium underline underline-offset-4"
+                onClick={preventLeavingWithUnsavedChanges}
+              >
+                動画一覧へ
+              </Link>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleStartNextUpload}
+                disabled={savePending || isSaving || !saved}
+              >
+                次の動画をアップロード
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {uploadState.phase === "error" && (
+          <div className="management-error" role="alert">
+            {uploadState.error ?? "アップロードに失敗しました"}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="self-start"
+              onClick={() => void handleRetryUpload()}
+            >
+              再試行
+            </Button>
+          </div>
+        )}
+
+        {cancelDeleteFailed && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="self-start"
+            onClick={() => void handleRetryCancelDelete()}
+            disabled={cancelDeletePending}
+          >
+            {cancelDeletePending ? "削除中..." : "キャンセルを再試行"}
+          </Button>
+        )}
+
+        {movieId && (
+          <>
+            <div className="management-field">
+              <label htmlFor="title">タイトル</label>
+              <Input
+                id="title"
+                type="text"
+                value={title}
+                onChange={(e) => {
+                  const nextTitle = e.target.value;
+                  metadataRef.current = {
+                    ...metadataRef.current,
+                    title: nextTitle,
+                  };
+                  setTitle(nextTitle);
+                  setSaved(false);
+                }}
+                placeholder="動画のタイトルを入力"
+                required
+              />
+            </div>
+
+            <div className="management-field">
+              <label htmlFor="description">説明</label>
+              <textarea
+                id="description"
+                value={description}
+                onChange={(e) => {
+                  const nextDescription = e.target.value;
+                  metadataRef.current = {
+                    ...metadataRef.current,
+                    description: nextDescription,
+                  };
+                  setDescription(nextDescription);
+                  setSaved(false);
+                }}
+                placeholder="動画の説明を入力（任意）"
+                rows={4}
+              />
+            </div>
+
+            <div className="management-field">
+              <label htmlFor="visibility">公開設定</label>
+              <select
+                id="visibility"
+                value={visibility}
+                onChange={(e) => {
+                  const nextVisibility = e.target.value as Visibility;
+                  metadataRef.current = {
+                    ...metadataRef.current,
+                    visibility: nextVisibility,
+                  };
+                  setVisibility(nextVisibility);
+                  setSaved(false);
+                }}
+              >
+                <option value="PUBLIC">公開</option>
+                <option value="UNLISTED">限定公開</option>
+                <option value="LIMITED">指定ユーザー公開</option>
+                <option value="PRIVATE">非公開</option>
+              </select>
+              <p className="m-0 text-[0.8rem] text-muted-foreground">
+                エンコードが完了するまでは設定に関わらず非公開になります
+              </p>
+            </div>
+
+            {visibility === "LIMITED" && (
+              <p className="m-0 text-[0.8rem] text-muted-foreground">
+                指定ユーザーへの招待は保存後、動画編集画面から行えます
+              </p>
+            )}
+
+            {error && (
+              <div className="management-error" role="alert">
+                {error}
               </div>
-            </>
-          )}
-        </form>
-      </div>
-    </>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                disabled={!title.trim() || isSaving}
+                className="self-start"
+              >
+                {isSaving ? "保存中..." : saved ? "保存済み" : "保存"}
+              </Button>
+            </div>
+          </>
+        )}
+      </form>
+    </div>
   );
 }

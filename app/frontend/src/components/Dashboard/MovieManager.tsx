@@ -1,5 +1,6 @@
 import type { FormattedMovie } from "@video-host/backend";
 import { useAtomValue } from "jotai";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import {
   type DragEvent,
   type FC,
@@ -14,6 +15,7 @@ import {
   selectedProfileIdAtom,
 } from "@/atoms/SelectedAccount";
 import { useNotify } from "@/components/Feedback/FeedbackProvider";
+import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { client, getSelectedProfileId } from "@/lib/client";
 
@@ -282,7 +284,7 @@ export const MovieManager: FC<MovieManagerProps> = ({
       onMoviesChange(movies.filter((m) => m.movie.id !== movieId));
     } catch {
       if (isCurrentProfileMutation(sessionId, profileId, profileGeneration))
-        notify("動画の削除に失敗しました");
+        notify("一覧から動画を外せませんでした");
     } finally {
       if (membershipMutationIdRef.current === mutationId) {
         membershipActionRef.current = false;
@@ -462,17 +464,17 @@ export const MovieManager: FC<MovieManagerProps> = ({
   const movieIdsInList = new Set(movies.map((item) => item.movie.id));
 
   return (
-    <div className="movie-manager">
-      <h3>動画一覧</h3>
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold">動画一覧</h2>
 
       {/* Add Movie Section */}
-      <div className="add-movie-section">
+      <div className="flex gap-2">
         <select
           aria-label="追加する動画を選択"
           value={selectedMovieId}
           onChange={(e) => setSelectedMovieId(e.target.value)}
           disabled={isLoadingMovies || isMembershipPending || isOrdering}
-          className="movie-select"
+          className="management-select flex-1"
         >
           <option value="">動画を選択...</option>
           {availableMovies
@@ -483,55 +485,62 @@ export const MovieManager: FC<MovieManagerProps> = ({
               </option>
             ))}
         </select>
-        <button
+        <Button
           type="button"
           onClick={handleAddMovie}
           disabled={!selectedMovieId || isMembershipPending || isOrdering}
-          className="add-btn"
+          variant="outline"
         >
           {isAdding ? "追加中..." : "追加"}
-        </button>
+        </Button>
       </div>
       {hasMoreAvailableMovies && (
-        <button
+        <Button
           type="button"
           onClick={() => void fetchAvailableMovies(availablePage + 1, true)}
           disabled={isLoadingMovies || isOrdering || isMembershipPending}
-          className="add-btn"
+          variant="outline"
         >
           {isLoadingMovies ? "読み込み中..." : "さらに読み込む"}
-        </button>
+        </Button>
       )}
 
       {/* Movies List */}
       {movies.length === 0 ? (
-        <p className="no-movies">動画がありません</p>
+        <p className="py-6 text-center text-muted-foreground text-sm">
+          動画がありません
+        </p>
       ) : (
-        <ul className="movies-list">
+        <ul className="divide-y border-y">
           {movies.map((m, index) => (
             <li
               key={m.movie.id}
-              className={`movie-item ${draggedIndex === index ? "dragging" : ""}`}
+              className={`flex flex-wrap items-center gap-2 py-3 [&[draggable=true]]:cursor-grab ${draggedIndex === index ? "opacity-50" : ""}`}
               draggable={!isOrdering && !isMembershipPending}
               onDragStart={(e) => handleDragStart(e, index)}
               onDragOver={(e) => handleDragOver(e, index)}
               onDrop={handleDrop}
               onDragEnd={handleDragEnd}
             >
-              <span className="movie-order">{index + 1}</span>
-              <span className="movie-title">{m.movie.title}</span>
-              <div className="movie-actions">
-                <button
+              <span className="text-sm tabular-nums text-muted-foreground">
+                {index + 1}
+              </span>
+              <span className="flex-1 min-w-0 text-sm wrap-anywhere">
+                {m.movie.title}
+              </span>
+              <div className="flex w-full justify-end gap-1 sm:w-auto">
+                <Button
                   type="button"
                   onClick={() => handleMoveUp(index)}
                   disabled={index === 0 || isOrdering || isMembershipPending}
-                  className="move-btn"
+                  variant="ghost"
+                  size="icon"
                   title="上へ"
                   aria-label={`${m.movie.title}を上へ移動`}
                 >
-                  ↑
-                </button>
-                <button
+                  <ArrowUp aria-hidden="true" />
+                </Button>
+                <Button
                   type="button"
                   onClick={() => handleMoveDown(index)}
                   disabled={
@@ -539,20 +548,23 @@ export const MovieManager: FC<MovieManagerProps> = ({
                     isOrdering ||
                     isMembershipPending
                   }
-                  className="move-btn"
+                  variant="ghost"
+                  size="icon"
                   title="下へ"
                   aria-label={`${m.movie.title}を下へ移動`}
                 >
-                  ↓
-                </button>
-                <button
+                  <ArrowDown aria-hidden="true" />
+                </Button>
+                <Button
                   type="button"
                   onClick={() => handleRemoveMovie(m.movie.id)}
                   disabled={isOrdering || isMembershipPending}
-                  className="remove-btn"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`${m.movie.title}を一覧から外す`}
                 >
-                  削除
-                </button>
+                  外す
+                </Button>
               </div>
             </li>
           ))}

@@ -9,21 +9,26 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as AppRouteImport } from "./routes/_app";
+import { Route as AdminRouteImport } from "./routes/admin";
 import { Route as LoginRouteImport } from "./routes/login";
 import { Route as RegisterRouteImport } from "./routes/register";
 import { Route as AppIndexRouteImport } from "./routes/_app.index";
 import { Route as AppDashboardRouteImport } from "./routes/_app.dashboard";
 import { Route as AppHistoryRouteImport } from "./routes/_app.history";
+import { Route as AdminIndexRouteImport } from "./routes/admin.index";
+import { Route as AdminBotsRouteImport } from "./routes/admin.bots";
 import { Route as ApiHealthzRouteImport } from "./routes/api.healthz";
 import { Route as AuthCallbackRouteImport } from "./routes/auth.callback";
 import { Route as AuthLinkRouteImport } from "./routes/auth.link";
 import { Route as AppDashboardIndexRouteImport } from "./routes/_app.dashboard.index";
 import { Route as AppDashboardBotsRouteImport } from "./routes/_app.dashboard.bots";
 import { Route as AppDashboardInvitationsRouteImport } from "./routes/_app.dashboard.invitations";
+import { Route as AppDashboardProfilesRouteImport } from "./routes/_app.dashboard.profiles";
 import { Route as AppMoviesMovieRouteImport } from "./routes/_app.movies.$movie";
 import { Route as AppSearchQueryRouteImport } from "./routes/_app.search.$query";
 import { Route as AppSeriesSeriesRouteImport } from "./routes/_app.series.$series";
 import { Route as AppUsersUserRouteImport } from "./routes/_app.users.$user";
+import { Route as AdminAccountsIndexRouteImport } from "./routes/admin.accounts.index";
 import { Route as AppDashboardAdminAccountsRouteImport } from "./routes/_app.dashboard.admin.accounts";
 import { Route as AppDashboardPlaylistsIndexRouteImport } from "./routes/_app.dashboard.playlists.index";
 import { Route as AppDashboardPlaylistsNewRouteImport } from "./routes/_app.dashboard.playlists.new";
@@ -31,12 +36,30 @@ import { Route as AppDashboardSeriesIndexRouteImport } from "./routes/_app.dashb
 import { Route as AppDashboardSeriesNewRouteImport } from "./routes/_app.dashboard.series.new";
 import { Route as AppDashboardVideosIndexRouteImport } from "./routes/_app.dashboard.videos.index";
 import { Route as AppDashboardVideosNewRouteImport } from "./routes/_app.dashboard.videos.new";
+import { Route as AdminAccountsAccountIdIndexRouteImport } from "./routes/admin.accounts.$accountId.index";
+import { Route as AdminAccountsAccountIdManageRouteImport } from "./routes/admin.accounts.$accountId.manage";
 import { Route as AppDashboardPlaylistsIdEditRouteImport } from "./routes/_app.dashboard.playlists.$id.edit";
 import { Route as AppDashboardSeriesIdEditRouteImport } from "./routes/_app.dashboard.series.$id.edit";
 import { Route as AppDashboardVideosIdEditRouteImport } from "./routes/_app.dashboard.videos.$id.edit";
+import { Route as AdminAccountsAccountIdManageInvitationsRouteImport } from "./routes/admin.accounts.$accountId.manage.invitations";
+import { Route as AdminAccountsAccountIdManageProfilesRouteImport } from "./routes/admin.accounts.$accountId.manage.profiles";
+import { Route as AdminAccountsAccountIdManagePlaylistsIndexRouteImport } from "./routes/admin.accounts.$accountId.manage.playlists.index";
+import { Route as AdminAccountsAccountIdManagePlaylistsNewRouteImport } from "./routes/admin.accounts.$accountId.manage.playlists.new";
+import { Route as AdminAccountsAccountIdManageSeriesIndexRouteImport } from "./routes/admin.accounts.$accountId.manage.series.index";
+import { Route as AdminAccountsAccountIdManageSeriesNewRouteImport } from "./routes/admin.accounts.$accountId.manage.series.new";
+import { Route as AdminAccountsAccountIdManageVideosIndexRouteImport } from "./routes/admin.accounts.$accountId.manage.videos.index";
+import { Route as AdminAccountsAccountIdManageVideosNewRouteImport } from "./routes/admin.accounts.$accountId.manage.videos.new";
+import { Route as AdminAccountsAccountIdManagePlaylistsIdEditRouteImport } from "./routes/admin.accounts.$accountId.manage.playlists.$id.edit";
+import { Route as AdminAccountsAccountIdManageSeriesIdEditRouteImport } from "./routes/admin.accounts.$accountId.manage.series.$id.edit";
+import { Route as AdminAccountsAccountIdManageVideosIdEditRouteImport } from "./routes/admin.accounts.$accountId.manage.videos.$id.edit";
 
 const AppRoute = AppRouteImport.update({
   id: "/_app",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AdminRoute = AdminRouteImport.update({
+  id: "/admin",
+  path: "/admin",
   getParentRoute: () => rootRouteImport,
 } as any);
 const LoginRoute = LoginRouteImport.update({
@@ -63,6 +86,16 @@ const AppHistoryRoute = AppHistoryRouteImport.update({
   id: "/history",
   path: "/history",
   getParentRoute: () => AppRoute,
+} as any);
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminBotsRoute = AdminBotsRouteImport.update({
+  id: "/bots",
+  path: "/bots",
+  getParentRoute: () => AdminRoute,
 } as any);
 const ApiHealthzRoute = ApiHealthzRouteImport.update({
   id: "/api/healthz",
@@ -94,6 +127,11 @@ const AppDashboardInvitationsRoute = AppDashboardInvitationsRouteImport.update({
   path: "/invitations",
   getParentRoute: () => AppDashboardRoute,
 } as any);
+const AppDashboardProfilesRoute = AppDashboardProfilesRouteImport.update({
+  id: "/profiles",
+  path: "/profiles",
+  getParentRoute: () => AppDashboardRoute,
+} as any);
 const AppMoviesMovieRoute = AppMoviesMovieRouteImport.update({
   id: "/movies/$movie",
   path: "/movies/$movie",
@@ -113,6 +151,11 @@ const AppUsersUserRoute = AppUsersUserRouteImport.update({
   id: "/users/$user",
   path: "/users/$user",
   getParentRoute: () => AppRoute,
+} as any);
+const AdminAccountsIndexRoute = AdminAccountsIndexRouteImport.update({
+  id: "/accounts/",
+  path: "/accounts/",
+  getParentRoute: () => AdminRoute,
 } as any);
 const AppDashboardAdminAccountsRoute =
   AppDashboardAdminAccountsRouteImport.update({
@@ -152,6 +195,18 @@ const AppDashboardVideosNewRoute = AppDashboardVideosNewRouteImport.update({
   path: "/videos/new",
   getParentRoute: () => AppDashboardRoute,
 } as any);
+const AdminAccountsAccountIdIndexRoute =
+  AdminAccountsAccountIdIndexRouteImport.update({
+    id: "/accounts/$accountId/",
+    path: "/accounts/$accountId/",
+    getParentRoute: () => AdminRoute,
+  } as any);
+const AdminAccountsAccountIdManageRoute =
+  AdminAccountsAccountIdManageRouteImport.update({
+    id: "/accounts/$accountId/manage",
+    path: "/accounts/$accountId/manage",
+    getParentRoute: () => AdminRoute,
+  } as any);
 const AppDashboardPlaylistsIdEditRoute =
   AppDashboardPlaylistsIdEditRouteImport.update({
     id: "/playlists/$id/edit",
@@ -170,175 +225,348 @@ const AppDashboardVideosIdEditRoute =
     path: "/videos/$id/edit",
     getParentRoute: () => AppDashboardRoute,
   } as any);
+const AdminAccountsAccountIdManageInvitationsRoute =
+  AdminAccountsAccountIdManageInvitationsRouteImport.update({
+    id: "/invitations",
+    path: "/invitations",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
+const AdminAccountsAccountIdManageProfilesRoute =
+  AdminAccountsAccountIdManageProfilesRouteImport.update({
+    id: "/profiles",
+    path: "/profiles",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
+const AdminAccountsAccountIdManagePlaylistsIndexRoute =
+  AdminAccountsAccountIdManagePlaylistsIndexRouteImport.update({
+    id: "/playlists/",
+    path: "/playlists/",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
+const AdminAccountsAccountIdManagePlaylistsNewRoute =
+  AdminAccountsAccountIdManagePlaylistsNewRouteImport.update({
+    id: "/playlists/new",
+    path: "/playlists/new",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
+const AdminAccountsAccountIdManageSeriesIndexRoute =
+  AdminAccountsAccountIdManageSeriesIndexRouteImport.update({
+    id: "/series/",
+    path: "/series/",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
+const AdminAccountsAccountIdManageSeriesNewRoute =
+  AdminAccountsAccountIdManageSeriesNewRouteImport.update({
+    id: "/series/new",
+    path: "/series/new",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
+const AdminAccountsAccountIdManageVideosIndexRoute =
+  AdminAccountsAccountIdManageVideosIndexRouteImport.update({
+    id: "/videos/",
+    path: "/videos/",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
+const AdminAccountsAccountIdManageVideosNewRoute =
+  AdminAccountsAccountIdManageVideosNewRouteImport.update({
+    id: "/videos/new",
+    path: "/videos/new",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
+const AdminAccountsAccountIdManagePlaylistsIdEditRoute =
+  AdminAccountsAccountIdManagePlaylistsIdEditRouteImport.update({
+    id: "/playlists/$id/edit",
+    path: "/playlists/$id/edit",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
+const AdminAccountsAccountIdManageSeriesIdEditRoute =
+  AdminAccountsAccountIdManageSeriesIdEditRouteImport.update({
+    id: "/series/$id/edit",
+    path: "/series/$id/edit",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
+const AdminAccountsAccountIdManageVideosIdEditRoute =
+  AdminAccountsAccountIdManageVideosIdEditRouteImport.update({
+    id: "/videos/$id/edit",
+    path: "/videos/$id/edit",
+    getParentRoute: () => AdminAccountsAccountIdManageRoute,
+  } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof AppIndexRoute;
+  "/admin": typeof AdminRouteWithChildren;
   "/login": typeof LoginRoute;
   "/register": typeof RegisterRoute;
   "/dashboard": typeof AppDashboardRouteWithChildren;
   "/history": typeof AppHistoryRoute;
+  "/admin/bots": typeof AdminBotsRoute;
   "/api/healthz": typeof ApiHealthzRoute;
   "/auth/callback": typeof AuthCallbackRoute;
   "/auth/link": typeof AuthLinkRoute;
+  "/admin/": typeof AdminIndexRoute;
   "/dashboard/bots": typeof AppDashboardBotsRoute;
   "/dashboard/invitations": typeof AppDashboardInvitationsRoute;
+  "/dashboard/profiles": typeof AppDashboardProfilesRoute;
   "/movies/$movie": typeof AppMoviesMovieRoute;
   "/search/$query": typeof AppSearchQueryRoute;
   "/series/$series": typeof AppSeriesSeriesRoute;
   "/users/$user": typeof AppUsersUserRoute;
   "/dashboard/": typeof AppDashboardIndexRoute;
+  "/admin/accounts/": typeof AdminAccountsIndexRoute;
   "/dashboard/admin/accounts": typeof AppDashboardAdminAccountsRoute;
   "/dashboard/playlists/new": typeof AppDashboardPlaylistsNewRoute;
   "/dashboard/series/new": typeof AppDashboardSeriesNewRoute;
   "/dashboard/videos/new": typeof AppDashboardVideosNewRoute;
+  "/admin/accounts/$accountId/manage": typeof AdminAccountsAccountIdManageRouteWithChildren;
   "/dashboard/playlists/": typeof AppDashboardPlaylistsIndexRoute;
   "/dashboard/series/": typeof AppDashboardSeriesIndexRoute;
   "/dashboard/videos/": typeof AppDashboardVideosIndexRoute;
+  "/admin/accounts/$accountId/": typeof AdminAccountsAccountIdIndexRoute;
   "/dashboard/playlists/$id/edit": typeof AppDashboardPlaylistsIdEditRoute;
   "/dashboard/series/$id/edit": typeof AppDashboardSeriesIdEditRoute;
   "/dashboard/videos/$id/edit": typeof AppDashboardVideosIdEditRoute;
+  "/admin/accounts/$accountId/manage/invitations": typeof AdminAccountsAccountIdManageInvitationsRoute;
+  "/admin/accounts/$accountId/manage/profiles": typeof AdminAccountsAccountIdManageProfilesRoute;
+  "/admin/accounts/$accountId/manage/playlists/new": typeof AdminAccountsAccountIdManagePlaylistsNewRoute;
+  "/admin/accounts/$accountId/manage/series/new": typeof AdminAccountsAccountIdManageSeriesNewRoute;
+  "/admin/accounts/$accountId/manage/videos/new": typeof AdminAccountsAccountIdManageVideosNewRoute;
+  "/admin/accounts/$accountId/manage/playlists/": typeof AdminAccountsAccountIdManagePlaylistsIndexRoute;
+  "/admin/accounts/$accountId/manage/series/": typeof AdminAccountsAccountIdManageSeriesIndexRoute;
+  "/admin/accounts/$accountId/manage/videos/": typeof AdminAccountsAccountIdManageVideosIndexRoute;
+  "/admin/accounts/$accountId/manage/playlists/$id/edit": typeof AdminAccountsAccountIdManagePlaylistsIdEditRoute;
+  "/admin/accounts/$accountId/manage/series/$id/edit": typeof AdminAccountsAccountIdManageSeriesIdEditRoute;
+  "/admin/accounts/$accountId/manage/videos/$id/edit": typeof AdminAccountsAccountIdManageVideosIdEditRoute;
 }
 export interface FileRoutesByTo {
   "/login": typeof LoginRoute;
   "/register": typeof RegisterRoute;
   "/history": typeof AppHistoryRoute;
+  "/admin/bots": typeof AdminBotsRoute;
   "/api/healthz": typeof ApiHealthzRoute;
   "/auth/callback": typeof AuthCallbackRoute;
   "/auth/link": typeof AuthLinkRoute;
   "/": typeof AppIndexRoute;
+  "/admin": typeof AdminIndexRoute;
   "/dashboard/bots": typeof AppDashboardBotsRoute;
   "/dashboard/invitations": typeof AppDashboardInvitationsRoute;
+  "/dashboard/profiles": typeof AppDashboardProfilesRoute;
   "/movies/$movie": typeof AppMoviesMovieRoute;
   "/search/$query": typeof AppSearchQueryRoute;
   "/series/$series": typeof AppSeriesSeriesRoute;
   "/users/$user": typeof AppUsersUserRoute;
   "/dashboard": typeof AppDashboardIndexRoute;
+  "/admin/accounts": typeof AdminAccountsIndexRoute;
   "/dashboard/admin/accounts": typeof AppDashboardAdminAccountsRoute;
   "/dashboard/playlists/new": typeof AppDashboardPlaylistsNewRoute;
   "/dashboard/series/new": typeof AppDashboardSeriesNewRoute;
   "/dashboard/videos/new": typeof AppDashboardVideosNewRoute;
+  "/admin/accounts/$accountId/manage": typeof AdminAccountsAccountIdManageRouteWithChildren;
   "/dashboard/playlists": typeof AppDashboardPlaylistsIndexRoute;
   "/dashboard/series": typeof AppDashboardSeriesIndexRoute;
   "/dashboard/videos": typeof AppDashboardVideosIndexRoute;
+  "/admin/accounts/$accountId": typeof AdminAccountsAccountIdIndexRoute;
   "/dashboard/playlists/$id/edit": typeof AppDashboardPlaylistsIdEditRoute;
   "/dashboard/series/$id/edit": typeof AppDashboardSeriesIdEditRoute;
   "/dashboard/videos/$id/edit": typeof AppDashboardVideosIdEditRoute;
+  "/admin/accounts/$accountId/manage/invitations": typeof AdminAccountsAccountIdManageInvitationsRoute;
+  "/admin/accounts/$accountId/manage/profiles": typeof AdminAccountsAccountIdManageProfilesRoute;
+  "/admin/accounts/$accountId/manage/playlists/new": typeof AdminAccountsAccountIdManagePlaylistsNewRoute;
+  "/admin/accounts/$accountId/manage/series/new": typeof AdminAccountsAccountIdManageSeriesNewRoute;
+  "/admin/accounts/$accountId/manage/videos/new": typeof AdminAccountsAccountIdManageVideosNewRoute;
+  "/admin/accounts/$accountId/manage/playlists": typeof AdminAccountsAccountIdManagePlaylistsIndexRoute;
+  "/admin/accounts/$accountId/manage/series": typeof AdminAccountsAccountIdManageSeriesIndexRoute;
+  "/admin/accounts/$accountId/manage/videos": typeof AdminAccountsAccountIdManageVideosIndexRoute;
+  "/admin/accounts/$accountId/manage/playlists/$id/edit": typeof AdminAccountsAccountIdManagePlaylistsIdEditRoute;
+  "/admin/accounts/$accountId/manage/series/$id/edit": typeof AdminAccountsAccountIdManageSeriesIdEditRoute;
+  "/admin/accounts/$accountId/manage/videos/$id/edit": typeof AdminAccountsAccountIdManageVideosIdEditRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/_app": typeof AppRouteWithChildren;
+  "/admin": typeof AdminRouteWithChildren;
   "/login": typeof LoginRoute;
   "/register": typeof RegisterRoute;
   "/_app/dashboard": typeof AppDashboardRouteWithChildren;
   "/_app/history": typeof AppHistoryRoute;
+  "/admin/bots": typeof AdminBotsRoute;
   "/api/healthz": typeof ApiHealthzRoute;
   "/auth/callback": typeof AuthCallbackRoute;
   "/auth/link": typeof AuthLinkRoute;
   "/_app/": typeof AppIndexRoute;
+  "/admin/": typeof AdminIndexRoute;
   "/_app/dashboard/bots": typeof AppDashboardBotsRoute;
   "/_app/dashboard/invitations": typeof AppDashboardInvitationsRoute;
+  "/_app/dashboard/profiles": typeof AppDashboardProfilesRoute;
   "/_app/movies/$movie": typeof AppMoviesMovieRoute;
   "/_app/search/$query": typeof AppSearchQueryRoute;
   "/_app/series/$series": typeof AppSeriesSeriesRoute;
   "/_app/users/$user": typeof AppUsersUserRoute;
   "/_app/dashboard/": typeof AppDashboardIndexRoute;
+  "/admin/accounts/": typeof AdminAccountsIndexRoute;
   "/_app/dashboard/admin/accounts": typeof AppDashboardAdminAccountsRoute;
   "/_app/dashboard/playlists/new": typeof AppDashboardPlaylistsNewRoute;
   "/_app/dashboard/series/new": typeof AppDashboardSeriesNewRoute;
   "/_app/dashboard/videos/new": typeof AppDashboardVideosNewRoute;
+  "/admin/accounts/$accountId/manage": typeof AdminAccountsAccountIdManageRouteWithChildren;
   "/_app/dashboard/playlists/": typeof AppDashboardPlaylistsIndexRoute;
   "/_app/dashboard/series/": typeof AppDashboardSeriesIndexRoute;
   "/_app/dashboard/videos/": typeof AppDashboardVideosIndexRoute;
+  "/admin/accounts/$accountId/": typeof AdminAccountsAccountIdIndexRoute;
   "/_app/dashboard/playlists/$id/edit": typeof AppDashboardPlaylistsIdEditRoute;
   "/_app/dashboard/series/$id/edit": typeof AppDashboardSeriesIdEditRoute;
   "/_app/dashboard/videos/$id/edit": typeof AppDashboardVideosIdEditRoute;
+  "/admin/accounts/$accountId/manage/invitations": typeof AdminAccountsAccountIdManageInvitationsRoute;
+  "/admin/accounts/$accountId/manage/profiles": typeof AdminAccountsAccountIdManageProfilesRoute;
+  "/admin/accounts/$accountId/manage/playlists/new": typeof AdminAccountsAccountIdManagePlaylistsNewRoute;
+  "/admin/accounts/$accountId/manage/series/new": typeof AdminAccountsAccountIdManageSeriesNewRoute;
+  "/admin/accounts/$accountId/manage/videos/new": typeof AdminAccountsAccountIdManageVideosNewRoute;
+  "/admin/accounts/$accountId/manage/playlists/": typeof AdminAccountsAccountIdManagePlaylistsIndexRoute;
+  "/admin/accounts/$accountId/manage/series/": typeof AdminAccountsAccountIdManageSeriesIndexRoute;
+  "/admin/accounts/$accountId/manage/videos/": typeof AdminAccountsAccountIdManageVideosIndexRoute;
+  "/admin/accounts/$accountId/manage/playlists/$id/edit": typeof AdminAccountsAccountIdManagePlaylistsIdEditRoute;
+  "/admin/accounts/$accountId/manage/series/$id/edit": typeof AdminAccountsAccountIdManageSeriesIdEditRoute;
+  "/admin/accounts/$accountId/manage/videos/$id/edit": typeof AdminAccountsAccountIdManageVideosIdEditRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
+    | "/admin"
     | "/login"
     | "/register"
     | "/dashboard"
     | "/history"
+    | "/admin/bots"
     | "/api/healthz"
     | "/auth/callback"
     | "/auth/link"
+    | "/admin/"
     | "/dashboard/bots"
     | "/dashboard/invitations"
+    | "/dashboard/profiles"
     | "/movies/$movie"
     | "/search/$query"
     | "/series/$series"
     | "/users/$user"
     | "/dashboard/"
+    | "/admin/accounts/"
     | "/dashboard/admin/accounts"
     | "/dashboard/playlists/new"
     | "/dashboard/series/new"
     | "/dashboard/videos/new"
+    | "/admin/accounts/$accountId/manage"
     | "/dashboard/playlists/"
     | "/dashboard/series/"
     | "/dashboard/videos/"
+    | "/admin/accounts/$accountId/"
     | "/dashboard/playlists/$id/edit"
     | "/dashboard/series/$id/edit"
-    | "/dashboard/videos/$id/edit";
+    | "/dashboard/videos/$id/edit"
+    | "/admin/accounts/$accountId/manage/invitations"
+    | "/admin/accounts/$accountId/manage/profiles"
+    | "/admin/accounts/$accountId/manage/playlists/new"
+    | "/admin/accounts/$accountId/manage/series/new"
+    | "/admin/accounts/$accountId/manage/videos/new"
+    | "/admin/accounts/$accountId/manage/playlists/"
+    | "/admin/accounts/$accountId/manage/series/"
+    | "/admin/accounts/$accountId/manage/videos/"
+    | "/admin/accounts/$accountId/manage/playlists/$id/edit"
+    | "/admin/accounts/$accountId/manage/series/$id/edit"
+    | "/admin/accounts/$accountId/manage/videos/$id/edit";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/login"
     | "/register"
     | "/history"
+    | "/admin/bots"
     | "/api/healthz"
     | "/auth/callback"
     | "/auth/link"
     | "/"
+    | "/admin"
     | "/dashboard/bots"
     | "/dashboard/invitations"
+    | "/dashboard/profiles"
     | "/movies/$movie"
     | "/search/$query"
     | "/series/$series"
     | "/users/$user"
     | "/dashboard"
+    | "/admin/accounts"
     | "/dashboard/admin/accounts"
     | "/dashboard/playlists/new"
     | "/dashboard/series/new"
     | "/dashboard/videos/new"
+    | "/admin/accounts/$accountId/manage"
     | "/dashboard/playlists"
     | "/dashboard/series"
     | "/dashboard/videos"
+    | "/admin/accounts/$accountId"
     | "/dashboard/playlists/$id/edit"
     | "/dashboard/series/$id/edit"
-    | "/dashboard/videos/$id/edit";
+    | "/dashboard/videos/$id/edit"
+    | "/admin/accounts/$accountId/manage/invitations"
+    | "/admin/accounts/$accountId/manage/profiles"
+    | "/admin/accounts/$accountId/manage/playlists/new"
+    | "/admin/accounts/$accountId/manage/series/new"
+    | "/admin/accounts/$accountId/manage/videos/new"
+    | "/admin/accounts/$accountId/manage/playlists"
+    | "/admin/accounts/$accountId/manage/series"
+    | "/admin/accounts/$accountId/manage/videos"
+    | "/admin/accounts/$accountId/manage/playlists/$id/edit"
+    | "/admin/accounts/$accountId/manage/series/$id/edit"
+    | "/admin/accounts/$accountId/manage/videos/$id/edit";
   id:
     | "__root__"
     | "/_app"
+    | "/admin"
     | "/login"
     | "/register"
     | "/_app/dashboard"
     | "/_app/history"
+    | "/admin/bots"
     | "/api/healthz"
     | "/auth/callback"
     | "/auth/link"
     | "/_app/"
+    | "/admin/"
     | "/_app/dashboard/bots"
     | "/_app/dashboard/invitations"
+    | "/_app/dashboard/profiles"
     | "/_app/movies/$movie"
     | "/_app/search/$query"
     | "/_app/series/$series"
     | "/_app/users/$user"
     | "/_app/dashboard/"
+    | "/admin/accounts/"
     | "/_app/dashboard/admin/accounts"
     | "/_app/dashboard/playlists/new"
     | "/_app/dashboard/series/new"
     | "/_app/dashboard/videos/new"
+    | "/admin/accounts/$accountId/manage"
     | "/_app/dashboard/playlists/"
     | "/_app/dashboard/series/"
     | "/_app/dashboard/videos/"
+    | "/admin/accounts/$accountId/"
     | "/_app/dashboard/playlists/$id/edit"
     | "/_app/dashboard/series/$id/edit"
-    | "/_app/dashboard/videos/$id/edit";
+    | "/_app/dashboard/videos/$id/edit"
+    | "/admin/accounts/$accountId/manage/invitations"
+    | "/admin/accounts/$accountId/manage/profiles"
+    | "/admin/accounts/$accountId/manage/playlists/new"
+    | "/admin/accounts/$accountId/manage/series/new"
+    | "/admin/accounts/$accountId/manage/videos/new"
+    | "/admin/accounts/$accountId/manage/playlists/"
+    | "/admin/accounts/$accountId/manage/series/"
+    | "/admin/accounts/$accountId/manage/videos/"
+    | "/admin/accounts/$accountId/manage/playlists/$id/edit"
+    | "/admin/accounts/$accountId/manage/series/$id/edit"
+    | "/admin/accounts/$accountId/manage/videos/$id/edit";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren;
+  AdminRoute: typeof AdminRouteWithChildren;
   LoginRoute: typeof LoginRoute;
   RegisterRoute: typeof RegisterRoute;
   ApiHealthzRoute: typeof ApiHealthzRoute;
@@ -353,6 +581,13 @@ declare module "@tanstack/react-router" {
       path: "";
       fullPath: "/";
       preLoaderRoute: typeof AppRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/admin": {
+      id: "/admin";
+      path: "/admin";
+      fullPath: "/admin";
+      preLoaderRoute: typeof AdminRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/login": {
@@ -389,6 +624,20 @@ declare module "@tanstack/react-router" {
       fullPath: "/history";
       preLoaderRoute: typeof AppHistoryRouteImport;
       parentRoute: typeof AppRoute;
+    };
+    "/admin/": {
+      id: "/admin/";
+      path: "/";
+      fullPath: "/admin/";
+      preLoaderRoute: typeof AdminIndexRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/bots": {
+      id: "/admin/bots";
+      path: "/bots";
+      fullPath: "/admin/bots";
+      preLoaderRoute: typeof AdminBotsRouteImport;
+      parentRoute: typeof AdminRoute;
     };
     "/api/healthz": {
       id: "/api/healthz";
@@ -432,6 +681,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppDashboardInvitationsRouteImport;
       parentRoute: typeof AppDashboardRoute;
     };
+    "/_app/dashboard/profiles": {
+      id: "/_app/dashboard/profiles";
+      path: "/profiles";
+      fullPath: "/dashboard/profiles";
+      preLoaderRoute: typeof AppDashboardProfilesRouteImport;
+      parentRoute: typeof AppDashboardRoute;
+    };
     "/_app/movies/$movie": {
       id: "/_app/movies/$movie";
       path: "/movies/$movie";
@@ -459,6 +715,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/users/$user";
       preLoaderRoute: typeof AppUsersUserRouteImport;
       parentRoute: typeof AppRoute;
+    };
+    "/admin/accounts/": {
+      id: "/admin/accounts/";
+      path: "/accounts";
+      fullPath: "/admin/accounts/";
+      preLoaderRoute: typeof AdminAccountsIndexRouteImport;
+      parentRoute: typeof AdminRoute;
     };
     "/_app/dashboard/admin/accounts": {
       id: "/_app/dashboard/admin/accounts";
@@ -509,6 +772,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppDashboardVideosNewRouteImport;
       parentRoute: typeof AppDashboardRoute;
     };
+    "/admin/accounts/$accountId/": {
+      id: "/admin/accounts/$accountId/";
+      path: "/accounts/$accountId";
+      fullPath: "/admin/accounts/$accountId/";
+      preLoaderRoute: typeof AdminAccountsAccountIdIndexRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/accounts/$accountId/manage": {
+      id: "/admin/accounts/$accountId/manage";
+      path: "/accounts/$accountId/manage";
+      fullPath: "/admin/accounts/$accountId/manage";
+      preLoaderRoute: typeof AdminAccountsAccountIdManageRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
     "/_app/dashboard/playlists/$id/edit": {
       id: "/_app/dashboard/playlists/$id/edit";
       path: "/playlists/$id/edit";
@@ -530,12 +807,90 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppDashboardVideosIdEditRouteImport;
       parentRoute: typeof AppDashboardRoute;
     };
+    "/admin/accounts/$accountId/manage/invitations": {
+      id: "/admin/accounts/$accountId/manage/invitations";
+      path: "/invitations";
+      fullPath: "/admin/accounts/$accountId/manage/invitations";
+      preLoaderRoute: typeof AdminAccountsAccountIdManageInvitationsRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
+    "/admin/accounts/$accountId/manage/profiles": {
+      id: "/admin/accounts/$accountId/manage/profiles";
+      path: "/profiles";
+      fullPath: "/admin/accounts/$accountId/manage/profiles";
+      preLoaderRoute: typeof AdminAccountsAccountIdManageProfilesRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
+    "/admin/accounts/$accountId/manage/playlists/": {
+      id: "/admin/accounts/$accountId/manage/playlists/";
+      path: "/playlists";
+      fullPath: "/admin/accounts/$accountId/manage/playlists/";
+      preLoaderRoute: typeof AdminAccountsAccountIdManagePlaylistsIndexRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
+    "/admin/accounts/$accountId/manage/playlists/new": {
+      id: "/admin/accounts/$accountId/manage/playlists/new";
+      path: "/playlists/new";
+      fullPath: "/admin/accounts/$accountId/manage/playlists/new";
+      preLoaderRoute: typeof AdminAccountsAccountIdManagePlaylistsNewRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
+    "/admin/accounts/$accountId/manage/series/": {
+      id: "/admin/accounts/$accountId/manage/series/";
+      path: "/series";
+      fullPath: "/admin/accounts/$accountId/manage/series/";
+      preLoaderRoute: typeof AdminAccountsAccountIdManageSeriesIndexRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
+    "/admin/accounts/$accountId/manage/series/new": {
+      id: "/admin/accounts/$accountId/manage/series/new";
+      path: "/series/new";
+      fullPath: "/admin/accounts/$accountId/manage/series/new";
+      preLoaderRoute: typeof AdminAccountsAccountIdManageSeriesNewRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
+    "/admin/accounts/$accountId/manage/videos/": {
+      id: "/admin/accounts/$accountId/manage/videos/";
+      path: "/videos";
+      fullPath: "/admin/accounts/$accountId/manage/videos/";
+      preLoaderRoute: typeof AdminAccountsAccountIdManageVideosIndexRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
+    "/admin/accounts/$accountId/manage/videos/new": {
+      id: "/admin/accounts/$accountId/manage/videos/new";
+      path: "/videos/new";
+      fullPath: "/admin/accounts/$accountId/manage/videos/new";
+      preLoaderRoute: typeof AdminAccountsAccountIdManageVideosNewRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
+    "/admin/accounts/$accountId/manage/playlists/$id/edit": {
+      id: "/admin/accounts/$accountId/manage/playlists/$id/edit";
+      path: "/playlists/$id/edit";
+      fullPath: "/admin/accounts/$accountId/manage/playlists/$id/edit";
+      preLoaderRoute: typeof AdminAccountsAccountIdManagePlaylistsIdEditRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
+    "/admin/accounts/$accountId/manage/series/$id/edit": {
+      id: "/admin/accounts/$accountId/manage/series/$id/edit";
+      path: "/series/$id/edit";
+      fullPath: "/admin/accounts/$accountId/manage/series/$id/edit";
+      preLoaderRoute: typeof AdminAccountsAccountIdManageSeriesIdEditRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
+    "/admin/accounts/$accountId/manage/videos/$id/edit": {
+      id: "/admin/accounts/$accountId/manage/videos/$id/edit";
+      path: "/videos/$id/edit";
+      fullPath: "/admin/accounts/$accountId/manage/videos/$id/edit";
+      preLoaderRoute: typeof AdminAccountsAccountIdManageVideosIdEditRouteImport;
+      parentRoute: typeof AdminAccountsAccountIdManageRoute;
+    };
   }
 }
 
 interface AppDashboardRouteChildren {
   AppDashboardBotsRoute: typeof AppDashboardBotsRoute;
   AppDashboardInvitationsRoute: typeof AppDashboardInvitationsRoute;
+  AppDashboardProfilesRoute: typeof AppDashboardProfilesRoute;
   AppDashboardIndexRoute: typeof AppDashboardIndexRoute;
   AppDashboardAdminAccountsRoute: typeof AppDashboardAdminAccountsRoute;
   AppDashboardPlaylistsNewRoute: typeof AppDashboardPlaylistsNewRoute;
@@ -552,6 +907,7 @@ interface AppDashboardRouteChildren {
 const AppDashboardRouteChildren: AppDashboardRouteChildren = {
   AppDashboardBotsRoute: AppDashboardBotsRoute,
   AppDashboardInvitationsRoute: AppDashboardInvitationsRoute,
+  AppDashboardProfilesRoute: AppDashboardProfilesRoute,
   AppDashboardIndexRoute: AppDashboardIndexRoute,
   AppDashboardAdminAccountsRoute: AppDashboardAdminAccountsRoute,
   AppDashboardPlaylistsNewRoute: AppDashboardPlaylistsNewRoute,
@@ -591,8 +947,73 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren);
 
+interface AdminAccountsAccountIdManageRouteChildren {
+  AdminAccountsAccountIdManageInvitationsRoute: typeof AdminAccountsAccountIdManageInvitationsRoute;
+  AdminAccountsAccountIdManageProfilesRoute: typeof AdminAccountsAccountIdManageProfilesRoute;
+  AdminAccountsAccountIdManagePlaylistsNewRoute: typeof AdminAccountsAccountIdManagePlaylistsNewRoute;
+  AdminAccountsAccountIdManageSeriesNewRoute: typeof AdminAccountsAccountIdManageSeriesNewRoute;
+  AdminAccountsAccountIdManageVideosNewRoute: typeof AdminAccountsAccountIdManageVideosNewRoute;
+  AdminAccountsAccountIdManagePlaylistsIndexRoute: typeof AdminAccountsAccountIdManagePlaylistsIndexRoute;
+  AdminAccountsAccountIdManageSeriesIndexRoute: typeof AdminAccountsAccountIdManageSeriesIndexRoute;
+  AdminAccountsAccountIdManageVideosIndexRoute: typeof AdminAccountsAccountIdManageVideosIndexRoute;
+  AdminAccountsAccountIdManagePlaylistsIdEditRoute: typeof AdminAccountsAccountIdManagePlaylistsIdEditRoute;
+  AdminAccountsAccountIdManageSeriesIdEditRoute: typeof AdminAccountsAccountIdManageSeriesIdEditRoute;
+  AdminAccountsAccountIdManageVideosIdEditRoute: typeof AdminAccountsAccountIdManageVideosIdEditRoute;
+}
+
+const AdminAccountsAccountIdManageRouteChildren: AdminAccountsAccountIdManageRouteChildren =
+  {
+    AdminAccountsAccountIdManageInvitationsRoute:
+      AdminAccountsAccountIdManageInvitationsRoute,
+    AdminAccountsAccountIdManageProfilesRoute:
+      AdminAccountsAccountIdManageProfilesRoute,
+    AdminAccountsAccountIdManagePlaylistsNewRoute:
+      AdminAccountsAccountIdManagePlaylistsNewRoute,
+    AdminAccountsAccountIdManageSeriesNewRoute:
+      AdminAccountsAccountIdManageSeriesNewRoute,
+    AdminAccountsAccountIdManageVideosNewRoute:
+      AdminAccountsAccountIdManageVideosNewRoute,
+    AdminAccountsAccountIdManagePlaylistsIndexRoute:
+      AdminAccountsAccountIdManagePlaylistsIndexRoute,
+    AdminAccountsAccountIdManageSeriesIndexRoute:
+      AdminAccountsAccountIdManageSeriesIndexRoute,
+    AdminAccountsAccountIdManageVideosIndexRoute:
+      AdminAccountsAccountIdManageVideosIndexRoute,
+    AdminAccountsAccountIdManagePlaylistsIdEditRoute:
+      AdminAccountsAccountIdManagePlaylistsIdEditRoute,
+    AdminAccountsAccountIdManageSeriesIdEditRoute:
+      AdminAccountsAccountIdManageSeriesIdEditRoute,
+    AdminAccountsAccountIdManageVideosIdEditRoute:
+      AdminAccountsAccountIdManageVideosIdEditRoute,
+  };
+
+const AdminAccountsAccountIdManageRouteWithChildren =
+  AdminAccountsAccountIdManageRoute._addFileChildren(
+    AdminAccountsAccountIdManageRouteChildren,
+  );
+
+interface AdminRouteChildren {
+  AdminBotsRoute: typeof AdminBotsRoute;
+  AdminIndexRoute: typeof AdminIndexRoute;
+  AdminAccountsIndexRoute: typeof AdminAccountsIndexRoute;
+  AdminAccountsAccountIdManageRoute: typeof AdminAccountsAccountIdManageRouteWithChildren;
+  AdminAccountsAccountIdIndexRoute: typeof AdminAccountsAccountIdIndexRoute;
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminBotsRoute: AdminBotsRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  AdminAccountsIndexRoute: AdminAccountsIndexRoute,
+  AdminAccountsAccountIdManageRoute:
+    AdminAccountsAccountIdManageRouteWithChildren,
+  AdminAccountsAccountIdIndexRoute: AdminAccountsAccountIdIndexRoute,
+};
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren);
+
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  AdminRoute: AdminRouteWithChildren,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   ApiHealthzRoute: ApiHealthzRoute,

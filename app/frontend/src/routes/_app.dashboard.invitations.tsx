@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { InvitationSummary } from "@video-host/backend";
 import { useState } from "react";
+import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
+import { Button } from "@/components/ui/button";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { useInvitations } from "@/hooks/useInvitations";
 import { useProfiles } from "@/hooks/useProfiles";
 import { client } from "@/lib/client";
@@ -43,14 +46,14 @@ function ReceivedInvitation({ invitation }: { invitation: InvitationSummary }) {
   };
 
   return (
-    <li className="bg-thirdly-background border-border flex flex-col gap-3 rounded-xl border p-4">
+    <li className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <div>
         <span className="font-medium">{invitation.inviter?.name}</span>
         <span className="text-text">
           {" "}
           から「{invitation.targetLabel}」への招待
         </span>
-        <span className="text-sub-text">
+        <span className="text-muted-foreground">
           {" "}
           （{invitation.targetType === "MOVIE" ? "動画" : "プロフィール"}）
         </span>
@@ -60,7 +63,8 @@ function ReceivedInvitation({ invitation }: { invitation: InvitationSummary }) {
           <select
             value={profileId}
             onChange={(event) => setProfileId(event.target.value)}
-            className="border-border bg-background text-text rounded-lg border px-3 py-1.5 text-sm"
+            aria-label="招待を承諾するプロフィール"
+            className="management-select w-full sm:w-auto sm:max-w-full"
           >
             <option value="">プロフィールを選択</option>
             {(profiles ?? []).map((profile) => (
@@ -69,23 +73,24 @@ function ReceivedInvitation({ invitation }: { invitation: InvitationSummary }) {
               </option>
             ))}
           </select>
-          <button
+          <Button
             type="button"
             onClick={() => void handleAccept()}
             disabled={!profileId || pending}
           >
             承諾
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="outline"
             onClick={() => void handleDecline()}
             disabled={pending}
           >
             辞退
-          </button>
+          </Button>
         </div>
       ) : (
-        <span className="text-sub-text text-sm">
+        <span className="text-muted-foreground text-sm">
           {invitation.status === "ACCEPTED" ? "承諾済み" : "辞退済み"}
         </span>
       )}
@@ -93,8 +98,9 @@ function ReceivedInvitation({ invitation }: { invitation: InvitationSummary }) {
   );
 }
 
-function InvitationsPage() {
-  const { data, mutate } = useInvitations();
+export function InvitationsPage() {
+  const { data, mutate, error, isLoading } = useInvitations();
+  if (isLoading && !data) return <DashboardLoading />;
   const received = data?.received ?? [];
   const sent = data?.sent ?? [];
 
@@ -106,60 +112,83 @@ function InvitationsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[800px] space-y-8 p-6">
-      <h1 className="text-2xl font-bold">招待</h1>
+    <div className="space-y-6 text-sm wrap-anywhere">
+      <PageHeader title="招待" />
+      {error && (
+        <PageState
+          alert
+          title="招待を読み込めませんでした"
+          action={
+            <Button variant="outline" onClick={() => void mutate()}>
+              再試行
+            </Button>
+          }
+        />
+      )}
+      {data && (
+        <>
+          <section>
+            <h2 className="mb-3 text-lg font-semibold">受信した招待</h2>
+            {received.length === 0 ? (
+              <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">
+                招待はありません
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {received.map((invitation) => (
+                  <ReceivedInvitation
+                    key={invitation.id}
+                    invitation={invitation}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <section>
-        <h2 className="mb-3 text-lg font-semibold">受信した招待</h2>
-        {received.length === 0 ? (
-          <p className="text-sub-text">招待はありません</p>
-        ) : (
-          <ul className="space-y-3">
-            {received.map((invitation) => (
-              <ReceivedInvitation key={invitation.id} invitation={invitation} />
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section>
-        <h2 className="mb-3 text-lg font-semibold">送信した招待</h2>
-        {sent.length === 0 ? (
-          <p className="text-sub-text">招待はありません</p>
-        ) : (
-          <ul className="space-y-3">
-            {sent.map((invitation) => (
-              <li
-                key={invitation.id}
-                className="bg-thirdly-background border-border flex flex-col gap-2 rounded-xl border p-4"
-              >
-                <div>
-                  <span>
-                    「{invitation.targetLabel}」→ {invitation.invitee?.name}
-                  </span>
-                  <span className="text-sub-text">
-                    {" "}
-                    {invitation.status === "PENDING"
-                      ? "招待中"
-                      : invitation.status === "ACCEPTED"
-                        ? `承諾済み（${invitation.grantedProfile?.name}）`
-                        : "辞退済み"}
-                  </span>
-                </div>
-                {invitation.status === "PENDING" && (
-                  <button
-                    type="button"
-                    className="self-start"
-                    onClick={() => void handleCancel(invitation.id)}
+          <section>
+            <h2 className="mb-3 text-lg font-semibold">送信した招待</h2>
+            {sent.length === 0 ? (
+              <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">
+                招待はありません
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {sent.map((invitation) => (
+                  <li
+                    key={invitation.id}
+                    className="flex flex-col gap-2 rounded-lg border bg-card p-4"
                   >
-                    取消
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                    <div>
+                      <span>
+                        「{invitation.targetLabel}」→ {invitation.invitee?.name}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        {invitation.status === "PENDING"
+                          ? "招待中"
+                          : invitation.status === "ACCEPTED"
+                            ? `承諾済み（${invitation.grantedProfile?.name}）`
+                            : "辞退済み"}
+                      </span>
+                    </div>
+                    {invitation.status === "PENDING" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="self-start"
+                        onClick={() => void handleCancel(invitation.id)}
+                      >
+                        取消
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

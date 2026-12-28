@@ -1,11 +1,36 @@
 import { zValidator } from "@hono/zod-validator";
+import type { Prisma } from "@prisma/client";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Env } from "@/@types/hono";
 import { prisma } from "@/lib/prisma";
-import { NameSchema, UsernameSchema } from "@/utils/inputSchemas";
-import { badRequest, forbidden, unauthorized } from "@/utils/response";
+import {
+  MAX_NAME_LENGTH,
+  NameSchema,
+  UsernameSchema,
+} from "@/utils/inputSchemas";
+import { paginationQuerySchema } from "@/utils/pagination";
+import {
+  badRequest,
+  forbidden,
+  notFound,
+  unauthorized,
+} from "@/utils/response";
 import { ok } from "@/utils/response/ok";
+
+const directoryQuery = paginationQuerySchema(20).extend({
+  q: z.string().trim().max(MAX_NAME_LENGTH).optional(),
+});
+const accountSummary = {
+  id: true,
+  name: true,
+  role: true,
+  createdAt: true,
+} as const;
+const accountDetail = {
+  ...accountSummary,
+  profiles: { select: { id: true, name: true, username: true } },
+} as const;
 
 const app = new Hono<Env>();
 export const accountsRoute = app
@@ -20,21 +45,46 @@ export const accountsRoute = app
     if (user.role !== "ADMIN") forbidden("Admin access required");
     await next();
   })
-  .get("/", async (c) =>
-    ok(
-      c,
-      await prisma.authUser.findMany({
-        select: {
-          id: true,
-          name: true,
-          role: true,
-          createdAt: true,
-          profiles: { select: { id: true, name: true, username: true } },
+  .get("/", zValidator("query", directoryQuery), async (c) => {
+    const { q, page, limit } = c.req.valid("query");
+    const where: Prisma.AuthUserWhereInput = {};
+    if (q) {
+      // Prisma uses LIKE for MySQL substring matching. Keep underscores in usernames literal.
+      const contains = q.replace(/[\\%_]/g, "\\$&");
+      where.OR = [
+        { id: { contains } },
+        { name: { contains } },
+        {
+          profiles: {
+            some: { OR: [{ name: { contains } }, { username: { contains } }] },
+          },
         },
-        orderBy: { createdAt: "desc" },
+      ];
+    }
+    const [totalCount, accounts] = await prisma.$transaction([
+      prisma.authUser.count({ where }),
+      prisma.authUser.findMany({
+        where,
+        select: { ...accountSummary, _count: { select: { profiles: true } } },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        skip: (page - 1) * limit,
+        take: limit,
       }),
-    ),
-  )
+    ]);
+    const items = accounts.map(({ _count, ...account }) => ({
+      ...account,
+      profileCount: _count.profiles,
+    }));
+    return ok(c, { items, totalCount, page, limit });
+  })
+  .get("/:id", async (c) => {
+    const account = await prisma.authUser.findUnique({
+      where: { id: c.req.param("id") },
+      select: accountDetail,
+    });
+    if (!account) notFound("Account not found");
+    return ok(c, account);
+  })
   .post(
     "/",
     zValidator(
@@ -51,13 +101,7 @@ export const accountsRoute = app
               name,
               profiles: { create: { name, username } },
             },
-            select: {
-              id: true,
-              name: true,
-              role: true,
-              createdAt: true,
-              profiles: { select: { id: true, name: true, username: true } },
-            },
+            select: accountDetail,
           });
           await tx.authUser.update({
             where: { id: created.id },

@@ -1,14 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
-import { Film } from "lucide-react";
+import { Film, Plus } from "lucide-react";
 import { type SetStateAction, useCallback, useEffect, useState } from "react";
 import {
   selectedAccountIdAtom,
   selectedProfileIdAtom,
 } from "@/atoms/SelectedAccount";
+import { useManagementLinks } from "@/components/Admin/ManagedLink";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
 import { PaginationControls } from "@/components/Dashboard/PaginationControls";
 import { useConfirm, useNotify } from "@/components/Feedback/FeedbackProvider";
+import { Button } from "@/components/ui/button";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { useMyMovies } from "@/hooks/useDashboard";
 import { useSelf } from "@/hooks/useUser";
 import { authClient } from "@/lib/auth-client";
@@ -21,7 +24,8 @@ export const Route = createFileRoute("/_app/dashboard/videos/")({
   component: VideosPage,
 });
 
-function VideosPage() {
+export function VideosPage() {
+  const links = useManagementLinks("videos");
   const { data: user, isLoading: isUserLoading } = useSelf();
   const { data: authSession } = authClient.useSession();
   const sessionUserId = authSession?.user.id;
@@ -67,7 +71,7 @@ function VideosPage() {
     },
     [selectedAccountId, selectedProfileId, sessionUserId],
   );
-  const { data: moviesData, error, mutate } = useMyMovies(page);
+  const { data: moviesData, error, isLoading, mutate } = useMyMovies(page);
   const confirm = useConfirm();
   const notify = useNotify();
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -108,7 +112,7 @@ function VideosPage() {
   }
 
   if (!user) {
-    return <div>ログインしてください</div>;
+    return <PageState title="ログインしてください" />;
   }
 
   const movies = moviesData?.items || [];
@@ -118,119 +122,126 @@ function VideosPage() {
       : undefined;
 
   return (
-    <>
-      <div className="videos-page">
-        <div className="page-header">
-          <h1>動画管理</h1>
-          <Link to="/dashboard/videos/new" className="new-button">
-            + 新規アップロード
-          </Link>
-        </div>
+    <div>
+      <PageHeader
+        title="動画管理"
+        action={
+          <Button asChild>
+            <Link {...links.create}>
+              <Plus aria-hidden="true" />
+              新規アップロード
+            </Link>
+          </Button>
+        }
+      />
 
-        {error ? (
-          <div className="empty-state" role="alert">
-            <p>動画を読み込めませんでした</p>
-            <button
-              className="action-btn"
-              onClick={() => void mutate()}
-              type="button"
-            >
-              再試行
-            </button>
-            {page > 1 && (
-              <button
-                className="action-btn"
-                onClick={() => setPage(page - 1)}
+      {error ? (
+        <PageState
+          alert
+          title="動画を読み込めませんでした"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => void mutate()}
                 type="button"
               >
-                前のページへ戻る
-              </button>
-            )}
-          </div>
-        ) : movies.length === 0 ? (
-          <div className="empty-state">
-            <p>動画がありません</p>
-            <Link to="/dashboard/videos/new">最初の動画をアップロード</Link>
-          </div>
-        ) : (
-          <div className="videos-list">
-            {movies.map((movie) => (
-              <div key={movie.id} className="video-item">
-                <div className="video-thumbnail">
-                  {movie.thumbnailUrl ? (
-                    <img
-                      src={movie.thumbnailUrl}
-                      alt={movie.title}
-                      width="160"
-                      height="90"
-                      style={{ objectFit: "cover" }}
-                    />
-                  ) : (
-                    <div className="thumbnail-placeholder">
-                      <Film aria-hidden="true" />
-                    </div>
+                再試行
+              </Button>
+              {page > 1 && (
+                <Button
+                  variant="outline"
+                  onClick={() => setPage(page - 1)}
+                  type="button"
+                >
+                  前のページへ戻る
+                </Button>
+              )}
+            </div>
+          }
+        />
+      ) : isLoading ? (
+        <DashboardLoading />
+      ) : movies.length === 0 ? (
+        <PageState
+          icon={<Film aria-hidden="true" />}
+          title="動画がありません"
+          action={
+            <Button variant="outline" asChild>
+              <Link {...links.create}>最初の動画をアップロード</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <div className="management-list">
+          {movies.map((movie) => (
+            <div key={movie.id} className="management-item">
+              <div className="aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-muted sm:w-40">
+                {movie.thumbnailUrl ? (
+                  <img
+                    src={movie.thumbnailUrl}
+                    alt={movie.title}
+                    width="160"
+                    height="90"
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <div className="flex size-full items-center justify-center text-muted-foreground">
+                    <Film aria-hidden="true" />
+                  </div>
+                )}
+              </div>
+              <div className="management-info">
+                <h2>{movie.title}</h2>
+                <div className="management-meta">
+                  <span className="management-badge">
+                    {visibility2str(movie.visibility)}
+                  </span>
+                  {movie.variants?.[0]?.status === "UPLOADING" && (
+                    <span className="management-badge">アップロード中</span>
+                  )}
+                  {movie.variants?.[0]?.status === "PROCESSING" && (
+                    <span className="management-badge">エンコード中</span>
+                  )}
+                  {movie.variants?.[0]?.status === "FAILED" && (
+                    <span className="management-badge text-destructive">
+                      エンコード失敗
+                    </span>
+                  )}
+                  {movie.variants?.[0]?.status === "READY" && (
+                    <span className="tabular-nums">
+                      {time2str(movie.duration)}
+                    </span>
                   )}
                 </div>
-                <div className="video-info">
-                  <h3 className="video-title">{movie.title}</h3>
-                  <div className="video-meta">
-                    <span
-                      className={`visibility-badge ${movie.visibility.toLowerCase()}`}
-                    >
-                      {visibility2str(movie.visibility)}
-                    </span>
-                    {movie.variants?.[0]?.status === "UPLOADING" && (
-                      <span className="animate-pulse rounded bg-[rgba(234,179,8,0.2)] px-2 py-1 text-xs font-medium text-[#eab308]">
-                        アップロード中
-                      </span>
-                    )}
-                    {movie.variants?.[0]?.status === "PROCESSING" && (
-                      <span className="status-badge encoding">
-                        エンコード中
-                      </span>
-                    )}
-                    {movie.variants?.[0]?.status === "FAILED" && (
-                      <span className="status-badge failed">
-                        エンコード失敗
-                      </span>
-                    )}
-                    {movie.variants?.[0]?.status === "READY" && (
-                      <span className="video-duration">
-                        {time2str(movie.duration)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="video-actions">
-                  <Link
-                    to="/dashboard/videos/$id/edit"
-                    params={{ id: movie.id }}
-                    className="action-btn"
-                  >
-                    編集
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(movie.id)}
-                    disabled={deletingId === movie.id}
-                    className="action-btn delete"
-                  >
-                    {deletingId === movie.id ? "削除中..." : "削除"}
-                  </button>
-                </div>
               </div>
-            ))}
-          </div>
-        )}
-        {!error && exactPagination && (
-          <PaginationControls
-            onPageChange={setPage}
-            page={page}
-            totalCount={exactPagination.totalCount}
-            totalPages={exactPagination.totalPages}
-          />
-        )}
-      </div>
-    </>
+              <div className="management-actions">
+                <Button asChild size="sm" variant="outline">
+                  <Link {...links.edit(movie.id)}>編集</Link>
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => handleDelete(movie.id)}
+                  disabled={deletingId === movie.id}
+                  variant="ghost"
+                  size="sm"
+                  className="management-delete"
+                >
+                  {deletingId === movie.id ? "削除中..." : "削除"}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {!error && exactPagination && (
+        <PaginationControls
+          onPageChange={setPage}
+          page={page}
+          totalCount={exactPagination.totalCount}
+          totalPages={exactPagination.totalPages}
+        />
+      )}
+    </div>
   );
 }

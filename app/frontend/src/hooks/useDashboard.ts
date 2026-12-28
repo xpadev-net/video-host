@@ -126,23 +126,42 @@ export const useMyPlaylists = (page = 1, limit = DashboardPageSize) => {
   );
 };
 
-export const useAccounts = (enabled = true) => {
-  const { data: authSession } = authClient.useSession();
-  const session = authSession?.user.id;
+// Directory operations are independent of the profile currently being managed.
+export const systemRequest = {
+  headers: { "X-Profile-Id": "", "X-Account-Id": "" },
+};
 
+export function useAccounts(query: string | null, page: number) {
   return useSWR(
-    enabled && session ? ["accounts", session] : null,
-    async () => {
-      const res = await client.api.v4.accounts.$get(
-        {},
-        { headers: { "X-Profile-Id": "", "X-Account-Id": "" } },
+    query === null ? null : (["admin-accounts", query, page] as const),
+    async ([, q, currentPage]) => {
+      const response = await client.api.v4.accounts.$get(
+        {
+          query: {
+            q,
+            page: String(currentPage),
+            limit: String(DashboardPageSize),
+          },
+        },
+        systemRequest,
       );
-      if (!res.ok) throw new Error("Failed to fetch");
-      const json = await res.json();
-      return json.data;
-    },
-    {
-      revalidateOnFocus: false,
+      if ([401, 403].includes(response.status)) return null;
+      if (!response.ok) throw new Error("アカウント一覧を取得できませんでした");
+      return (await response.json()).data;
     },
   );
-};
+}
+
+export function useAccountDetail(accountId: string) {
+  return useSWR(["admin-account", accountId] as const, async ([, id]) => {
+    const response = await client.api.v4.accounts[":id"].$get(
+      { param: { id } },
+      systemRequest,
+    );
+    if ([401, 403, 404].includes(response.status)) return null;
+    if (!response.ok) throw new Error("アカウントを取得できませんでした");
+    const { data } = await response.json();
+    // /accounts/me is reserved for identity lookup, not a directory record.
+    return data.id === id && Array.isArray(data.profiles) ? data : null;
+  });
+}

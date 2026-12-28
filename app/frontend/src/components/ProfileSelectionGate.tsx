@@ -1,4 +1,3 @@
-import { useRouterState } from "@tanstack/react-router";
 import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import {
@@ -25,9 +24,6 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
   const sessionId = session?.user.id;
   const profilesLoaded = profiles !== undefined;
   const hasLoadError = Boolean(error);
-  const pathname = useRouterState({
-    select: (state) => state.location.pathname,
-  });
   const valid = Boolean(
     profileId && profiles?.some((profile) => profile.id === profileId),
   );
@@ -106,8 +102,6 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
   if (!session) return children;
   // A cross-tab selection change must not unmount an active upload.
   if (selectionLocked) return children;
-  // Account administration does not require assuming a profile identity.
-  if (pathname === "/dashboard/admin/accounts") return children;
   // SWR keeps the last membership on a failed background refresh. Keep
   // unsaved edits mounted until a successful refresh removes this profile.
   if (valid) return children;

@@ -5,17 +5,24 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import type { FormattedMovie, Visibility } from "@video-host/backend";
+import { useSetAtom } from "jotai";
 import {
   type ChangeEvent,
   type FormEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { uploadSelectionLockedAtom } from "@/atoms/SelectedAccount";
+import { useManagementLinks } from "@/components/Admin/ManagedLink";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
 import { ViewerManager } from "@/components/Dashboard/ViewerManager";
 import { useConfirm } from "@/components/Feedback/FeedbackProvider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { ApiEndpoint } from "@/contexts/env";
 import { useProfileSelectionGeneration } from "@/hooks/useProfileSelectionGeneration";
 import { useUpload } from "@/hooks/useUpload";
@@ -45,9 +52,14 @@ const isEncodeProgress = (value: unknown): value is EncodeProgress => {
 };
 
 function EditVideoPage() {
+  const { id } = Route.useParams();
+  return <EditVideoPageContent id={id} />;
+}
+
+export function EditVideoPageContent({ id }: { id: string }) {
+  const links = useManagementLinks("videos");
   const navigate = useNavigate();
   const confirm = useConfirm();
-  const { id } = Route.useParams();
   const { data: authSession, isPending: sessionPending } =
     authClient.useSession();
   const session = authSession?.user.id;
@@ -73,14 +85,24 @@ function EditVideoPage() {
     uploadState.phase === "creating";
   const hasMovie = movie !== null;
   const movieVariantStatus = movie?.variants?.[0]?.status;
-  const { selectedProfileId, generationRef: selectionGenerationRef } =
-    useProfileSelectionGeneration(() => {
-      fetchGenerationRef.current += 1;
-      setMovie(null);
-      setIsLoading(true);
-      setIsSubmitting(false);
-      setError(null);
-    });
+  const {
+    selectedAccountId,
+    selectedProfileId,
+    generationRef: selectionGenerationRef,
+  } = useProfileSelectionGeneration(() => {
+    fetchGenerationRef.current += 1;
+    setMovie(null);
+    setIsLoading(true);
+    setIsSubmitting(false);
+    setError(null);
+  });
+
+  const setSelectionLocked = useSetAtom(uploadSelectionLockedAtom);
+  useLayoutEffect(() => {
+    if (!selectedAccountId || !isResuming) return;
+    setSelectionLocked(true);
+    return () => setSelectionLocked(false);
+  }, [isResuming, selectedAccountId, setSelectionLocked]);
 
   useBlocker({
     shouldBlockFn: async () =>
@@ -122,6 +144,10 @@ function EditVideoPage() {
         const json = await res.json();
         if (generation !== fetchGenerationRef.current) return;
         const movieData = json.data;
+        if (selectedAccountId && movieData.author.id !== selectedProfileId) {
+          setLoadError("このプロフィールの動画ではありません");
+          return;
+        }
         setMovie(movieData);
         if (!options?.preserveForm) {
           setTitle(movieData.title);
@@ -135,7 +161,7 @@ function EditVideoPage() {
         if (generation === fetchGenerationRef.current) setIsLoading(false);
       }
     },
-    [id, session, sessionPending, selectedProfileId],
+    [id, session, sessionPending, selectedProfileId, selectedAccountId],
   );
 
   useEffect(() => {
@@ -186,7 +212,12 @@ function EditVideoPage() {
 
       const eventSource = new EventSourcePlus(url, {
         credentials: "include",
-        headers: profileId ? { "X-Profile-Id": profileId } : {},
+        headers: {
+          ...(profileId ? { "X-Profile-Id": profileId } : {}),
+          ...(selectedAccountId
+            ? { "X-Account-Id": selectedAccountId, "X-Admin-Mode": "true" }
+            : {}),
+        },
         signal: controller.signal,
       });
 
@@ -255,7 +286,14 @@ function EditVideoPage() {
       disposed = true;
       controller.abort();
     };
-  }, [hasMovie, id, movieVariantStatus, selectedProfileId, session]);
+  }, [
+    hasMovie,
+    id,
+    movieVariantStatus,
+    selectedProfileId,
+    selectedAccountId,
+    session,
+  ]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -283,7 +321,7 @@ function EditVideoPage() {
       }
 
       if (selectionGenerationRef.current === selectionGeneration)
-        await navigate({ to: "/dashboard/videos" });
+        await navigate(links.list);
     } catch (err) {
       if (selectionGenerationRef.current === selectionGeneration) {
         setError(err instanceof Error ? err.message : "更新に失敗しました");
@@ -298,12 +336,15 @@ function EditVideoPage() {
 
   if (!movie) {
     return (
-      <section className="space-y-4" role="alert">
-        <p>{loadError ?? "動画が見つかりません"}</p>
-        <Link className="text-primary underline" to="/dashboard/videos">
-          動画一覧へ戻る
-        </Link>
-      </section>
+      <PageState
+        alert
+        title={loadError ?? "動画が見つかりません"}
+        action={
+          <Button asChild variant="outline">
+            <Link {...links.list}>動画一覧へ戻る</Link>
+          </Button>
+        }
+      />
     );
   }
 
@@ -311,170 +352,176 @@ function EditVideoPage() {
   const isEncoding = variant?.status === "PROCESSING";
   const isUploadPending = variant?.status === "UPLOADING";
   return (
-    <>
-      <div className="edit-page">
-        <h1>動画を編集</h1>
+    <div className="management-editor">
+      <PageHeader title="動画を編集" />
 
-        {/* Encoding Progress Display */}
-        {isEncoding && (
-          <div className="encoding-progress" aria-live="polite">
-            <div className="progress-header">
-              <span className="progress-status">
-                {encodeProgress?.status === "queued" && (
-                  <>
-                    ⏳ エンコード待ち
-                    {encodeProgress.queuePosition &&
-                      encodeProgress.queuePosition > 0 &&
-                      ` (待ち順: ${encodeProgress.queuePosition}番目)`}
-                  </>
-                )}
-                {encodeProgress?.status === "processing" && (
-                  <>🔄 エンコード中 ({encodeProgress.progress ?? 0}%)</>
-                )}
-                {encodeProgress?.status === "retrying" && (
-                  <>🔄 リトライ中... しばらくお待ちください</>
-                )}
-                {!encodeProgress && "🔄 エンコード中..."}
-              </span>
-            </div>
-            {encodeProgress?.status === "processing" && (
-              <div className="progress-bar-container">
-                <div
-                  className="progress-bar-fill"
-                  style={{ width: `${encodeProgress.progress ?? 0}%` }}
-                />
-              </div>
-            )}
-            {encodeProgress?.currentTime !== undefined &&
-              encodeProgress?.duration !== undefined && (
-                <div className="progress-time">
-                  {encodeProgress.currentTime}秒 / {encodeProgress.duration}秒
-                </div>
+      {/* Encoding Progress Display */}
+      {isEncoding && (
+        <div
+          className="mb-6 space-y-3 rounded-lg border bg-muted/50 p-4 text-sm"
+          aria-live="polite"
+        >
+          <div className="font-medium">
+            <span>
+              {encodeProgress?.status === "queued" && (
+                <>
+                  エンコード待ち
+                  {encodeProgress.queuePosition &&
+                    encodeProgress.queuePosition > 0 &&
+                    ` (待ち順: ${encodeProgress.queuePosition}番目)`}
+                </>
               )}
+              {encodeProgress?.status === "processing" && (
+                <>エンコード中 ({encodeProgress.progress ?? 0}%)</>
+              )}
+              {encodeProgress?.status === "retrying" && (
+                <>リトライ中... しばらくお待ちください</>
+              )}
+              {!encodeProgress && "エンコード中..."}
+            </span>
           </div>
-        )}
-
-        {/* Upload resume: record exists but the file never fully landed */}
-        {isUploadPending && (
-          <div
-            className="mb-6 flex max-w-[600px] flex-col gap-3 rounded-xl border border-[rgba(234,179,8,0.3)] bg-[rgba(234,179,8,0.1)] p-6 text-[#eab308]"
-            aria-live="polite"
-          >
-            {isResuming ? (
-              <>
-                <div className="font-medium text-[#eab308]">
-                  アップロード中 ({uploadState.progress}%)
-                </div>
-                <div className="h-2 overflow-hidden rounded bg-[rgba(234,179,8,0.2)]">
-                  <div
-                    className="h-full rounded bg-[#eab308] transition-[width]"
-                    style={{ width: `${uploadState.progress}%` }}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <span>
-                  この動画はアップロードが完了していません。ファイルを選択するとアップロードを再開できます。
-                </span>
-                <button
-                  type="button"
-                  className="self-start cursor-pointer rounded-lg border border-[#eab308] bg-transparent px-5 py-2.5 font-medium text-[#eab308] hover:bg-[rgba(234,179,8,0.15)]"
-                  onClick={() => resumeFileInputRef.current?.click()}
-                  disabled={isResuming || resumeActiveRef.current}
-                >
-                  アップロードを再開
-                </button>
-              </>
-            )}
-            {uploadState.phase === "error" && (
-              <div className="error-message">{uploadState.error}</div>
-            )}
-          </div>
-        )}
-        <input
-          ref={resumeFileInputRef}
-          type="file"
-          accept="video/*"
-          onChange={(e) => void handleResumeFileChange(e)}
-          disabled={isResuming}
-          hidden
-        />
-
-        {variant?.status === "FAILED" && (
-          <div className="encode-failed">
-            ❌
-            エンコードに失敗しました。動画を削除して再度アップロードしてください。
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="edit-form">
-          <div className="form-group">
-            <label htmlFor="title">タイトル</label>
-            <input
-              id="title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="description">説明</label>
-            <textarea
-              id="description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={4}
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="visibility">公開設定</label>
-            <select
-              id="visibility"
-              value={visibility}
-              onChange={(e) => setVisibility(e.target.value as Visibility)}
-            >
-              <option value="PUBLIC">公開</option>
-              <option value="UNLISTED">限定公開</option>
-              <option value="LIMITED">指定ユーザー公開</option>
-              <option value="PRIVATE">非公開</option>
-            </select>
-          </div>
-
-          {visibility === "LIMITED" && (
-            <div className="form-group">
-              <span className="text-sm font-medium">公開するユーザー</span>
-              <ViewerManager
-                targetType="MOVIE"
-                targetId={movie.id}
-                viewers={movie.viewers ?? []}
+          {encodeProgress?.status === "processing" && (
+            <div className="h-2 overflow-hidden rounded bg-muted">
+              <div
+                className="h-full rounded bg-primary transition-[width]"
+                style={{ width: `${encodeProgress.progress ?? 0}%` }}
               />
             </div>
           )}
+          {encodeProgress?.currentTime !== undefined &&
+            encodeProgress?.duration !== undefined && (
+              <div className="text-muted-foreground tabular-nums">
+                {encodeProgress.currentTime}秒 / {encodeProgress.duration}秒
+              </div>
+            )}
+        </div>
+      )}
 
-          {error && <div className="error-message">{error}</div>}
+      {/* Upload resume: record exists but the file never fully landed */}
+      {isUploadPending && (
+        <div
+          className="mb-6 flex flex-col gap-3 rounded-lg border bg-muted/50 p-4 text-sm"
+          aria-live="polite"
+        >
+          {isResuming ? (
+            <>
+              <div className="font-medium">
+                アップロード中 ({uploadState.progress}%)
+              </div>
+              <div className="h-2 overflow-hidden rounded bg-muted">
+                <div
+                  className="h-full rounded bg-primary transition-[width]"
+                  style={{ width: `${uploadState.progress}%` }}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <span>
+                この動画はアップロードが完了していません。ファイルを選択するとアップロードを再開できます。
+              </span>
+              <Button
+                type="button"
+                className="self-start"
+                onClick={() => resumeFileInputRef.current?.click()}
+                disabled={isResuming || resumeActiveRef.current}
+              >
+                アップロードを再開
+              </Button>
+            </>
+          )}
+          {uploadState.phase === "error" && (
+            <div className="management-error" role="alert">
+              {uploadState.error}
+            </div>
+          )}
+        </div>
+      )}
+      <input
+        ref={resumeFileInputRef}
+        type="file"
+        accept="video/*"
+        onChange={(e) => void handleResumeFileChange(e)}
+        disabled={isResuming}
+        hidden
+      />
 
-          <div className="form-actions">
-            <button
-              type="button"
-              onClick={() => void navigate({ to: "/dashboard/videos" })}
-              className="cancel-button"
-            >
-              キャンセル
-            </button>
-            <button
-              type="submit"
-              disabled={!title.trim() || isSubmitting || isResuming}
-              className="submit-button"
-            >
-              {isSubmitting ? "保存中..." : "保存"}
-            </button>
+      {variant?.status === "FAILED" && (
+        <div className="management-error mb-6" role="alert">
+          エンコードに失敗しました。動画を削除して再度アップロードしてください。
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="management-form">
+        <div className="management-field">
+          <label htmlFor="title">タイトル</label>
+          <Input
+            id="title"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="management-field">
+          <label htmlFor="description">説明</label>
+          <textarea
+            id="description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={4}
+          />
+        </div>
+
+        <div className="management-field">
+          <label htmlFor="visibility">公開設定</label>
+          <select
+            id="visibility"
+            value={visibility}
+            onChange={(e) => setVisibility(e.target.value as Visibility)}
+          >
+            <option value="PUBLIC">公開</option>
+            <option value="UNLISTED">限定公開</option>
+            <option value="LIMITED">指定ユーザー公開</option>
+            <option value="PRIVATE">非公開</option>
+          </select>
+        </div>
+
+        {visibility === "LIMITED" && (
+          <div className="management-field">
+            <span className="text-sm font-medium">公開するユーザー</span>
+            <ViewerManager
+              targetType="MOVIE"
+              targetId={movie.id}
+              viewers={movie.viewers ?? []}
+            />
           </div>
-        </form>
-      </div>
-    </>
+        )}
+
+        {error && (
+          <div className="management-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            onClick={() => void navigate(links.list)}
+            variant="outline"
+          >
+            キャンセル
+          </Button>
+          <Button
+            type="submit"
+            disabled={!title.trim() || isSubmitting || isResuming}
+            className="self-start"
+          >
+            {isSubmitting ? "保存中..." : "保存"}
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }

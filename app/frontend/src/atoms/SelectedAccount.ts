@@ -17,7 +17,8 @@ const empty: Selection = {
 };
 const key = "video-host:selection";
 const rememberedProfileKey = "video-host:remembered-profile";
-const current = atom(empty);
+const personal = atom(empty);
+const administration = atom<Selection | null>(null);
 
 const readRememberedProfile = (login: string): string | null => {
   try {
@@ -33,16 +34,23 @@ const readRememberedProfile = (login: string): string | null => {
   return null;
 };
 
-// Use the login session ID, never the cookie or bearer token. Storage is
-// optional: requests always read the same live state as the UI. The active
-// tab's selection stays in sessionStorage; only the profile choice is also
+// Use the login session ID, never the cookie or bearer token. Keep the
+// personal profile intact while managing another account. Only personal
+// selections may survive a reload, scoped to the same login. The active tab's
+// selection stays in sessionStorage; only the personal profile choice is also
 // remembered for a fresh tab/window on the same login. Admin mode and
 // delegated accounts are never restored across tabs.
 export const selectionAtom = atom(
-  (get) => get(current),
-  (get, set, change: Partial<Selection>) => {
-    const next = { ...get(current), ...change };
-    set(current, next);
+  (get) => get(administration) ?? get(personal),
+  (get, set, change: Partial<Omit<Selection, "admin">>) => {
+    const admin = get(administration);
+    if (admin) {
+      set(administration, { ...admin, ...change });
+      return;
+    }
+    const next = { ...get(personal), ...change };
+    set(personal, next);
+    if (next.account) return;
     try {
       if (next.login) sessionStorage.setItem(key, JSON.stringify(next));
       else sessionStorage.removeItem(key);
@@ -63,19 +71,18 @@ export const selectionAtom = atom(
     }
   },
 );
+
 export const restoreLoginAtom = atom(null, (get, set, login: string | null) => {
-  if (login && get(current).login === login) return;
+  set(administration, null);
+  if (login && get(personal).login === login) return;
   if (login) {
     try {
       const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
-      if (saved?.login === login) {
-        set(current, {
+      // Discard a pre-migration delegated selection, including its profile.
+      if (saved?.login === login && !saved.admin && !saved.account) {
+        set(personal, {
+          ...empty,
           login,
-          admin: saved.admin === true,
-          account:
-            saved.admin === true && typeof saved.account === "string"
-              ? saved.account
-              : null,
           profile: typeof saved.profile === "string" ? saved.profile : null,
           choose: saved.choose === true,
         });
@@ -98,29 +105,26 @@ export const restoreLoginAtom = atom(null, (get, set, login: string | null) => {
 });
 
 export const selectedAccountIdAtom = atom(
-  (get) => get(current).account,
+  (get) => get(selectionAtom).account,
   (_get, set, account: string | null) =>
     set(selectionAtom, { account, profile: null, choose: false }),
 );
 type ProfileId = string | null;
 export const selectedProfileIdAtom = atom(
-  (get) => get(current).profile,
+  (get) => get(selectionAtom).profile,
   (get, set, value: ProfileId | ((previous: ProfileId) => ProfileId)) => {
     const profile =
-      typeof value === "function" ? value(get(current).profile) : value;
+      typeof value === "function" ? value(get(selectionAtom).profile) : value;
     set(selectionAtom, { profile, choose: profile === null });
   },
 );
 export const adminModeAtom = atom(
-  (get) => get(current).admin,
+  (get) => get(administration) !== null,
   (get, set, admin: boolean) => {
-    const delegated = get(current).account !== null;
-    set(selectionAtom, {
-      admin,
-      ...(!admin && delegated
-        ? { account: null, profile: null, choose: false }
-        : {}),
-    });
+    set(
+      administration,
+      admin ? { ...empty, login: get(personal).login, admin: true } : null,
+    );
   },
 );
 export const uploadSelectionLockedAtom = atom(false);

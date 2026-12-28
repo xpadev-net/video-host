@@ -1,6 +1,7 @@
 import type { FilteredUser } from "@video-host/backend";
 import { useState } from "react";
 import { UserPicker } from "@/components/UserPicker/UserPicker";
+import { Button } from "@/components/ui/button";
 import { useInvitations } from "@/hooks/useInvitations";
 import { client } from "@/lib/client";
 
@@ -55,13 +56,13 @@ export const ViewerManager: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]">
       {viewers.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {viewers.map((viewer) => (
             <span
               key={viewer.id}
-              className="bg-thirdly-background border-border text-text inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm"
+              className="max-w-full bg-muted inline-flex flex-wrap items-center gap-1 rounded-lg border px-3 py-1 text-sm"
             >
               {viewer.name}{" "}
               <span className="text-sub-text">@{viewer.username}</span>
@@ -77,13 +78,14 @@ export const ViewerManager: React.FC<Props> = ({
           <span className="text-sub-text">
             {invitation.invitee?.name}（招待中）
           </span>
-          <button
+          <Button
             type="button"
-            className="text-sub-text hover:text-text cursor-pointer text-xs"
+            variant="ghost"
+            size="sm"
             onClick={() => void handleCancel(invitation.id)}
           >
             取消
-          </button>
+          </Button>
         </div>
       ))}
       <UserPicker
@@ -91,14 +93,21 @@ export const ViewerManager: React.FC<Props> = ({
         selected={selected}
         onChange={setSelected}
       />
-      <button
+      <Button
+        size="sm"
+        variant="outline"
+        className="self-start"
         type="button"
         onClick={() => void handleInvite()}
         disabled={selected.length === 0 || isSending}
       >
         {isSending ? "送信中..." : "招待する"}
-      </button>
-      {error && <p role="alert">{error}</p>}
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 };

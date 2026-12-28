@@ -2,16 +2,18 @@ import { useAtomValue } from "jotai";
 import { useLayoutEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { adminModeAtom } from "@/atoms/SelectedAccount";
+import { AccountSearch } from "@/components/Admin/AccountSearch";
 import { useConfirm } from "@/components/Feedback/FeedbackProvider";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { useAccount } from "@/hooks/useAccount";
-import { useAccounts } from "@/hooks/useDashboard";
+import { systemRequest } from "@/hooks/useDashboard";
 import { client } from "@/lib/client";
 import { DashboardLoading } from "./DashboardLoading";
 
-const field =
-  "block w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 mt-1";
-const panel = "space-y-3 rounded-lg border border-border p-4";
+const field = "management-select block w-full mt-1.5";
+const panel = "space-y-4 rounded-lg border bg-card p-4";
 const scopeLabels = [
   ["movie:read", "閲覧"],
   ["movie:upload", "投稿"],
@@ -19,7 +21,7 @@ const scopeLabels = [
 ] as const;
 
 async function loadBots() {
-  const response = await client.api.v4.bots.$get();
+  const response = await client.api.v4.bots.$get({}, systemRequest);
   // Discard the cached list on loss of access, even if a later retry fails.
   if ([401, 403].includes(response.status)) return null;
   if (!response.ok) throw new Error();
@@ -39,18 +41,25 @@ export function BotManager() {
   const bot = data?.bots.find((row) => row.id === selected) ?? data?.bots[0];
 
   const warning = (
-    <div role="alert">
-      Botを読み込めませんでした。
-      <Button onClick={() => void mutate()}>再試行</Button>
-    </div>
+    <PageState
+      alert
+      title="Botを読み込めませんでした。"
+      action={
+        <Button variant="outline" onClick={() => void mutate()}>
+          再試行
+        </Button>
+      }
+    />
   );
   if (data === null || (!data && error)) return warning;
   if (!data) return <DashboardLoading />;
   return (
-    <div className="mx-auto max-w-3xl space-y-5 text-sm [overflow-wrap:anywhere]">
-      <h1 className="text-2xl font-bold">Bot管理</h1>
-      <p>
-        管理者は認証情報を発行し、許可した操作をBot名義で実行できます。個人のプロフィールにBotの閲覧権限は付与されません。
+    <div className="management-editor space-y-6 text-sm">
+      <PageHeader title="Bot管理" />
+      <p className="leading-relaxed text-muted-foreground">
+        {admin
+          ? "Botを作成し、認証情報の発行を担当するアカウントを追加・解除できます。"
+          : "担当するBotの認証情報を発行・失効できます。個人のプロフィールにBotの閲覧権限は付与されません。"}
       </p>
       {error && warning}
       {admin && (
@@ -63,12 +72,15 @@ export function BotManager() {
             setBusy(true);
             setFailed(false);
             try {
-              const response = await client.api.v4.bots.$post({
-                json: {
-                  name: String(values.get("name")),
-                  username: String(values.get("username")),
+              const response = await client.api.v4.bots.$post(
+                {
+                  json: {
+                    name: String(values.get("name")),
+                    username: String(values.get("username")),
+                  },
                 },
-              });
+                systemRequest,
+              );
               if (!response.ok) throw new Error();
               setSelected((await response.json()).data.id);
               form.reset();
@@ -82,14 +94,21 @@ export function BotManager() {
         >
           <h2 className="text-lg font-semibold">Botを作成</h2>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="min-w-0 flex-1">
+            <label htmlFor="bot-name" className="min-w-0 flex-1">
               表示名
-              <input className={field} name="name" maxLength={191} required />
+              <Input
+                id="bot-name"
+                className="mt-1.5"
+                name="name"
+                maxLength={191}
+                required
+              />
             </label>
-            <label className="min-w-0 flex-1">
+            <label htmlFor="bot-username" className="min-w-0 flex-1">
               ユーザー名
-              <input
-                className={field}
+              <Input
+                id="bot-username"
+                className="mt-1.5"
                 name="username"
                 pattern="[a-zA-Z0-9_\-]{3,32}"
                 title="半角英数字、ハイフン、アンダースコアで3〜32文字"
@@ -135,7 +154,7 @@ export function BotManager() {
           />
         </>
       ) : (
-        <p>管理できるBotはありません。</p>
+        <PageState title="管理できるBotはありません。" />
       )}
     </div>
   );
@@ -158,10 +177,6 @@ function BotSettings({
   creatingBot: boolean;
   pinBot: () => void;
 }) {
-  const { data: accounts, error } = useAccounts(admin);
-  const available = accounts?.filter(
-    (a) => !bot.managers.some((m) => m.id === a.id),
-  );
   const confirm = useConfirm();
   const [oidc, setOidc] = useState(false);
   // Open before the request so changing bot, profile or admin mode cannot
@@ -221,9 +236,12 @@ function BotSettings({
                     })
                   )
                     await run(() =>
-                      managers.$delete({
-                        param: { ...param, accountId: m.id },
-                      }),
+                      managers.$delete(
+                        {
+                          param: { ...param, accountId: m.id },
+                        },
+                        systemRequest,
+                      ),
                     );
                 }}
               >
@@ -233,215 +251,236 @@ function BotSettings({
           </div>
         ))}
         {admin && (
+          <div className="space-y-3 border-t pt-4">
+            <h3 className="font-medium">管理者を追加</h3>
+            <AccountSearch
+              searchOnly
+              action={(account) =>
+                bot.managers.some((manager) => manager.id === account.id) ? (
+                  <span className="management-badge">追加済み</span>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`${account.name}（${account.id}）を管理者に追加`}
+                    onClick={() =>
+                      void run(() =>
+                        managers.$put(
+                          { param: { ...param, accountId: account.id } },
+                          systemRequest,
+                        ),
+                      )
+                    }
+                  >
+                    追加
+                  </Button>
+                )
+              }
+            />
+          </div>
+        )}
+      </section>
+      {message && <p role="alert">{message}</p>}
+      {!admin && (
+        <>
           <form
-            className="flex items-end gap-2"
+            className={panel}
             onSubmit={(e) => {
               e.preventDefault();
-              const accountId = String(
-                new FormData(e.currentTarget).get("accountId"),
-              );
-              void run(() => managers.$put({ param: { ...param, accountId } }));
+              const form = e.currentTarget;
+              const values = new FormData(form);
+              const scopes = scopeLabels
+                .map(([scope]) => scope)
+                .filter((s) => values.has(s));
+              const expiry = new Date(String(values.get("expiry")));
+              if (!scopes.length || !(expiry.getTime() > Date.now())) {
+                setMessage(
+                  "権限を1つ以上選び、将来の有効期限を指定してください。",
+                );
+                return;
+              }
+              const shared = {
+                name: String(values.get("name")),
+                scopes,
+                expiresAt: expiry.toISOString(),
+              };
+              if (creatingBot || busy || secret !== null) return;
+              pinBot();
+              if (!oidc) setSecret("");
+              void run(async () => {
+                const res = await api.credentials.$post(
+                  {
+                    param,
+                    json: oidc
+                      ? {
+                          ...shared,
+                          kind: "OIDC",
+                          subject: String(values.get("subject")),
+                        }
+                      : { ...shared, kind: "API_KEY" },
+                  },
+                  { init: { signal: AbortSignal.timeout(30000) } },
+                );
+                if (res.ok) {
+                  const { data } = await res.json();
+                  setSecret(data.apiKey ?? null);
+                  form.reset();
+                  setOidc(false);
+                }
+                return res;
+              });
             }}
           >
-            <label className="min-w-0 flex-1">
-              管理者を追加
-              <select name="accountId" className={field} required>
-                <option value="">アカウントを選択</option>
-                {available?.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.id})
+            <h2 className="text-lg font-semibold">認証情報を発行</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label htmlFor="credential-name">
+                名前
+                <Input
+                  id="credential-name"
+                  className="mt-1.5"
+                  name="name"
+                  required
+                  maxLength={191}
+                />
+              </label>
+              <label>
+                認証方式
+                <select
+                  className={field}
+                  value={oidc ? "OIDC" : "API_KEY"}
+                  onChange={(e) => setOidc(e.target.value === "OIDC")}
+                >
+                  <option value="API_KEY">APIキー</option>
+                  <option value="OIDC" disabled={!issuer}>
+                    OIDC{!issuer && "（未設定）"}
                   </option>
+                </select>
+              </label>
+              {oidc && (
+                <label htmlFor="credential-subject">
+                  Subject（発行元 {issuer}）
+                  <Input
+                    id="credential-subject"
+                    className="mt-1.5"
+                    name="subject"
+                    required
+                    maxLength={512}
+                  />
+                </label>
+              )}
+              <label htmlFor="credential-expiry">
+                有効期限（現地時間）
+                <Input
+                  id="credential-expiry"
+                  className="mt-1.5"
+                  type="datetime-local"
+                  name="expiry"
+                  required
+                />
+              </label>
+            </div>
+            <fieldset>
+              <legend>動画の権限</legend>
+              <div className="mt-2 flex flex-wrap gap-4">
+                {scopeLabels.map(([scope, label]) => (
+                  <label key={scope}>
+                    <input type="checkbox" name={scope} /> {label}
+                  </label>
                 ))}
-              </select>
-            </label>
-            <Button type="submit" disabled={busy || !available?.length}>
-              追加
+              </div>
+            </fieldset>
+            <Button
+              type="submit"
+              disabled={creatingBot || busy || secret !== null}
+            >
+              {oidc ? "OIDCを登録" : "APIキーを発行"}
             </Button>
           </form>
-        )}
-        {admin && error && (
-          <p role="alert">アカウントを読み込めませんでした。</p>
-        )}
-      </section>
-      <form
-        className={panel}
-        onSubmit={(e) => {
-          e.preventDefault();
-          const form = e.currentTarget;
-          const values = new FormData(form);
-          const scopes = scopeLabels
-            .map(([scope]) => scope)
-            .filter((s) => values.has(s));
-          const expiry = new Date(String(values.get("expiry")));
-          if (!scopes.length || !(expiry.getTime() > Date.now())) {
-            setMessage("権限を1つ以上選び、将来の有効期限を指定してください。");
-            return;
-          }
-          const shared = {
-            name: String(values.get("name")),
-            scopes,
-            expiresAt: expiry.toISOString(),
-          };
-          if (creatingBot || busy || secret !== null) return;
-          pinBot();
-          if (!oidc) setSecret("");
-          void run(async () => {
-            const res = await api.credentials.$post(
-              {
-                param,
-                json: oidc
-                  ? {
-                      ...shared,
-                      kind: "OIDC",
-                      subject: String(values.get("subject")),
-                    }
-                  : { ...shared, kind: "API_KEY" },
-              },
-              { init: { signal: AbortSignal.timeout(30000) } },
-            );
-            if (res.ok) {
-              const { data } = await res.json();
-              setSecret(data.apiKey ?? null);
-              form.reset();
-              setOidc(false);
-            }
-            return res;
-          });
-        }}
-      >
-        <h2 className="text-lg font-semibold">認証情報を発行</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>
-            名前
-            <input className={field} name="name" required maxLength={191} />
-          </label>
-          <label>
-            認証方式
-            <select
-              className={field}
-              value={oidc ? "OIDC" : "API_KEY"}
-              onChange={(e) => setOidc(e.target.value === "OIDC")}
+          {secret !== null && (
+            <dialog
+              ref={dialog}
+              aria-label="APIキーの発行"
+              onCancel={(e) => e.preventDefault()}
+              className="m-auto w-[min(28rem,calc(100vw-2rem))] space-y-3 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-xl backdrop:bg-black/60"
             >
-              <option value="API_KEY">APIキー</option>
-              <option value="OIDC" disabled={!issuer}>
-                OIDC{!issuer && "（未設定）"}
-              </option>
-            </select>
-          </label>
-          {oidc && (
-            <label>
-              Subject（発行元 {issuer}）
-              <input
-                className={field}
-                name="subject"
-                required
-                maxLength={512}
-              />
-            </label>
-          )}
-          <label>
-            有効期限（現地時間）
-            <input
-              className={field}
-              type="datetime-local"
-              name="expiry"
-              required
-            />
-          </label>
-        </div>
-        <fieldset>
-          <legend>動画の権限</legend>
-          <div className="mt-2 flex flex-wrap gap-4">
-            {scopeLabels.map(([scope, label]) => (
-              <label key={scope}>
-                <input type="checkbox" name={scope} /> {label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <Button type="submit" disabled={creatingBot || busy || secret !== null}>
-          {oidc ? "OIDCを登録" : "APIキーを発行"}
-        </Button>
-      </form>
-      {secret !== null && (
-        <dialog
-          ref={dialog}
-          aria-label="APIキーの発行"
-          onCancel={(e) => e.preventDefault()}
-          className="m-auto w-[min(28rem,calc(100vw-2rem))] space-y-3 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-xl backdrop:bg-black/60"
-        >
-          {secret ? (
-            <>
-              <p>
-                @{bot.username}{" "}
-                のAPIキーは一度だけ表示されます。閉じる前に安全な場所に保存してください。
-              </p>
-              <code className="block select-all break-all">{secret}</code>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setSecret(null)}
-              >
-                閉じる
-              </Button>
-            </>
-          ) : (
-            <p role="status">APIキーを発行中…</p>
-          )}
-        </dialog>
-      )}
-      {message && <p role="alert">{message}</p>}
-      <section className={panel}>
-        <h2 className="text-lg font-semibold">認証情報一覧</h2>
-        {bot.credentials.length === 0 && <p>認証情報はありません。</p>}
-        {bot.credentials.map((c) => {
-          const expired = new Date(c.expiresAt).getTime() <= Date.now();
-          return (
-            <div
-              key={c.id}
-              className="flex items-center justify-between gap-2 border-t py-3"
-            >
-              <div>
-                <strong>{c.name}</strong> ·{" "}
-                {c.kind === "API_KEY" ? "APIキー" : "OIDC"}
-                {c.subject && (
+              {secret ? (
+                <>
                   <p>
-                    {c.issuer} / {c.subject}
+                    @{bot.username}{" "}
+                    のAPIキーは一度だけ表示されます。閉じる前に安全な場所に保存してください。
                   </p>
-                )}
-                <p>{Array.isArray(c.scopes) && c.scopes.join(" / ")}</p>
-                <p>
-                  {c.revokedAt ? "失効済み" : expired ? "期限切れ" : "有効期限"}{" "}
-                  · {new Date(c.expiresAt).toLocaleString("ja-JP")}
-                </p>
-              </div>
-              {!c.revokedAt && (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={async () => {
-                    if (
-                      await confirm({
-                        title: "認証情報を失効させますか？",
-                        description: c.name,
-                        confirmLabel: "失効",
-                        destructive: true,
-                      })
-                    )
-                      await run(() =>
-                        api.credentials[":id"].$delete({
-                          param: { ...param, id: c.id },
-                        }),
-                      );
-                  }}
-                >
-                  失効
-                </Button>
+                  <code className="block select-all break-all">{secret}</code>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setSecret(null)}
+                  >
+                    閉じる
+                  </Button>
+                </>
+              ) : (
+                <p role="status">APIキーを発行中…</p>
               )}
-            </div>
-          );
-        })}
-      </section>
+            </dialog>
+          )}
+          <section className={panel}>
+            <h2 className="text-lg font-semibold">認証情報一覧</h2>
+            {bot.credentials.length === 0 && <p>認証情報はありません。</p>}
+            {bot.credentials.map((c) => {
+              const expired = new Date(c.expiresAt).getTime() <= Date.now();
+              return (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-2 border-t py-3"
+                >
+                  <div>
+                    <strong>{c.name}</strong> ·{" "}
+                    {c.kind === "API_KEY" ? "APIキー" : "OIDC"}
+                    {c.subject && (
+                      <p>
+                        {c.issuer} / {c.subject}
+                      </p>
+                    )}
+                    <p>{Array.isArray(c.scopes) && c.scopes.join(" / ")}</p>
+                    <p>
+                      {c.revokedAt
+                        ? "失効済み"
+                        : expired
+                          ? "期限切れ"
+                          : "有効期限"}{" "}
+                      · {new Date(c.expiresAt).toLocaleString("ja-JP")}
+                    </p>
+                  </div>
+                  {!c.revokedAt && (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={async () => {
+                        if (
+                          await confirm({
+                            title: "認証情報を失効させますか？",
+                            description: c.name,
+                            confirmLabel: "失効",
+                            destructive: true,
+                          })
+                        )
+                          await run(() =>
+                            api.credentials[":id"].$delete({
+                              param: { ...param, id: c.id },
+                            }),
+                          );
+                      }}
+                    >
+                      失効
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        </>
+      )}
     </>
   );
 }

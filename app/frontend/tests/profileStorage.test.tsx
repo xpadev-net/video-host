@@ -14,33 +14,50 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it("remembers the profile for the same login across fresh stores but keeps tabs and admin mode isolated", () => {
+it("remembers the personal profile for the same login but keeps tabs and administration isolated", () => {
   localStorage.setItem("dashboard-selected-profile", JSON.stringify("legacy"));
   const first = createStore();
   first.set(restoreLoginAtom, "one");
   expect(first.get(selectedProfileIdAtom)).toBeNull();
+  first.set(selectedProfileIdAtom, "my-profile");
   first.set(adminModeAtom, true);
+  expect(first.get(selectedProfileIdAtom)).toBeNull();
+  first.set(selectedAccountIdAtom, "other");
   first.set(selectedProfileIdAtom, "p");
-  sessionStorage.clear();
+
   const reload = createStore();
   reload.set(restoreLoginAtom, "one");
   expect(reload.get(selectionAtom)).toEqual({
     login: "one",
     admin: false,
     account: null,
-    profile: "p",
+    profile: "my-profile",
+    choose: false,
+  });
+  first.set(adminModeAtom, false);
+  expect(first.get(selectionAtom)).toEqual(reload.get(selectionAtom));
+
+  // A fresh tab has no sessionStorage, so it restores the remembered personal
+  // profile instead of the administration or delegated selection.
+  sessionStorage.clear();
+  const freshTab = createStore();
+  freshTab.set(restoreLoginAtom, "one");
+  expect(freshTab.get(selectionAtom)).toEqual({
+    login: "one",
+    admin: false,
+    account: null,
+    profile: "my-profile",
     choose: false,
   });
 
   // A selection changed in one tab stays local to that tab's session.
-  sessionStorage.clear();
   const otherTab = createStore();
   otherTab.set(restoreLoginAtom, "one");
   otherTab.set(selectedProfileIdAtom, "q");
-  expect(first.get(selectedProfileIdAtom)).toBe("p");
-  expect(reload.get(selectedProfileIdAtom)).toBe("p");
+  expect(otherTab.get(selectedProfileIdAtom)).toBe("q");
+  expect(first.get(selectedProfileIdAtom)).toBe("my-profile");
+  expect(reload.get(selectedProfileIdAtom)).toBe("my-profile");
 
-  sessionStorage.clear();
   const nextLogin = createStore();
   nextLogin.set(restoreLoginAtom, "two");
   expect(nextLogin.get(selectionAtom)).toEqual({
@@ -50,15 +67,6 @@ it("remembers the profile for the same login across fresh stores but keeps tabs 
     profile: null,
     choose: false,
   });
-
-  sessionStorage.clear();
-  const delegated = createStore();
-  delegated.set(restoreLoginAtom, "one");
-  expect(delegated.get(selectedProfileIdAtom)).toBe("q");
-  delegated.set(restoreLoginAtom, null);
-  sessionStorage.clear();
-  delegated.set(restoreLoginAtom, "one");
-  expect(delegated.get(selectedProfileIdAtom)).toBeNull();
 });
 
 it("does not persist delegated account or admin selections", () => {
@@ -78,6 +86,7 @@ it("does not persist delegated account or admin selections", () => {
     choose: false,
   });
 });
+
 it("isolates history by profile and mode even for delayed player cleanup", () => {
   const store = createStore();
   store.set(selectedProfileIdAtom, "first");
@@ -112,4 +121,26 @@ it("isolates history by profile and mode even for delayed player cleanup", () =>
   expect(store.get(own).m.title).toBe("private");
   expect(store.get(own).n.movieId).toBe("n");
   stop();
+});
+
+it("discards legacy stored administration before personal browsing", () => {
+  sessionStorage.setItem(
+    "video-host:selection",
+    JSON.stringify({
+      login: "one",
+      admin: true,
+      account: "other",
+      profile: "foreign",
+    }),
+  );
+  const store = createStore();
+  store.set(restoreLoginAtom, "one");
+  expect(store.get(selectionAtom)).toMatchObject({
+    admin: false,
+    account: null,
+    profile: null,
+  });
+  expect(sessionStorage.getItem("video-host:selection")).not.toContain(
+    "foreign",
+  );
 });

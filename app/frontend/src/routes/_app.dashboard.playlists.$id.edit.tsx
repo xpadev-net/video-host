@@ -1,8 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import type { BasicVisibility, FormattedMovie } from "@video-host/backend";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useManagementLinks } from "@/components/Admin/ManagedLink";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
 import { MovieManager } from "@/components/Dashboard/MovieManager";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { useProfileSelectionGeneration } from "@/hooks/useProfileSelectionGeneration";
 import { authClient } from "@/lib/auth-client";
 import { client } from "@/lib/client";
@@ -18,8 +22,13 @@ interface PlaylistMovie {
 }
 
 function EditPlaylistPage() {
-  const navigate = useNavigate();
   const { id } = Route.useParams();
+  return <EditPlaylistPageContent id={id} />;
+}
+
+export function EditPlaylistPageContent({ id }: { id: string }) {
+  const links = useManagementLinks("playlists");
+  const navigate = useNavigate();
   const { data: authSession, isPending: sessionPending } =
     authClient.useSession();
   const session = authSession?.user.id;
@@ -34,18 +43,21 @@ function EditPlaylistPage() {
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const { selectedProfileId, generationRef: selectionGenerationRef } =
-    useProfileSelectionGeneration(() => {
-      fetchGenerationRef.current += 1;
-      setIsLoading(true);
-      setLoadError(null);
-      setTitle("");
-      setDescription("");
-      setVisibility("PUBLIC");
-      setMovies([]);
-      setIsSubmitting(false);
-      setError(null);
-    });
+  const {
+    selectedAccountId,
+    selectedProfileId,
+    generationRef: selectionGenerationRef,
+  } = useProfileSelectionGeneration(() => {
+    fetchGenerationRef.current += 1;
+    setIsLoading(true);
+    setLoadError(null);
+    setTitle("");
+    setDescription("");
+    setVisibility("PUBLIC");
+    setMovies([]);
+    setIsSubmitting(false);
+    setError(null);
+  });
 
   useEffect(() => {
     const generation = ++fetchGenerationRef.current;
@@ -72,6 +84,8 @@ function EditPlaylistPage() {
         const json = await res.json();
         if (generation !== fetchGenerationRef.current) return;
         const data = json.data;
+        if (selectedAccountId && data.author.id !== selectedProfileId)
+          throw new Error("not-found");
         setTitle(data.title);
         setDescription(data.description || "");
         setVisibility(data.visibility as BasicVisibility);
@@ -94,7 +108,7 @@ function EditPlaylistPage() {
     return () => {
       fetchGenerationRef.current += 1;
     };
-  }, [id, session, sessionPending, selectedProfileId]);
+  }, [id, session, sessionPending, selectedProfileId, selectedAccountId]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -121,7 +135,7 @@ function EditPlaylistPage() {
       if (!res.ok) throw new Error("Failed to update");
 
       if (selectionGenerationRef.current === selectionGeneration)
-        await navigate({ to: "/dashboard/playlists" });
+        await navigate(links.list);
     } catch (err) {
       if (selectionGenerationRef.current === selectionGeneration)
         setError(err instanceof Error ? err.message : "更新に失敗しました");
@@ -133,78 +147,83 @@ function EditPlaylistPage() {
   if (isLoading) return <DashboardLoading />;
   if (loadError) {
     return (
-      <section className="space-y-4" role="alert">
-        <p>{loadError}</p>
-        <Link className="text-primary underline" to="/dashboard/playlists">
-          プレイリスト一覧へ戻る
-        </Link>
-      </section>
+      <PageState
+        alert
+        title={loadError}
+        action={
+          <Button asChild variant="outline">
+            <Link {...links.list}>プレイリスト一覧へ戻る</Link>
+          </Button>
+        }
+      />
     );
   }
 
   return (
-    <>
-      <div className="edit-playlist-page">
-        <h1>プレイリストを編集</h1>
-        <form onSubmit={handleSubmit} className="form">
-          <div className="form-group">
-            <label htmlFor="title">タイトル</label>
-            <input
-              id="title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="description">説明</label>
-            <textarea
-              id="description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={4}
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="visibility">公開設定</label>
-            <select
-              id="visibility"
-              value={visibility}
-              onChange={(e) => setVisibility(e.target.value as BasicVisibility)}
-            >
-              <option value="PUBLIC">公開</option>
-              <option value="UNLISTED">限定公開</option>
-              <option value="PRIVATE">非公開</option>
-            </select>
-          </div>
-
-          <MovieManager
-            entityType="playlist"
-            entityId={id}
-            movies={movies}
-            onMoviesChange={setMovies}
+    <div className="management-editor">
+      <PageHeader title="プレイリストを編集" />
+      <form onSubmit={handleSubmit} className="management-form">
+        <div className="management-field">
+          <label htmlFor="title">タイトル</label>
+          <Input
+            id="title"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
           />
+        </div>
+        <div className="management-field">
+          <label htmlFor="description">説明</label>
+          <textarea
+            id="description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={4}
+          />
+        </div>
+        <div className="management-field">
+          <label htmlFor="visibility">公開設定</label>
+          <select
+            id="visibility"
+            value={visibility}
+            onChange={(e) => setVisibility(e.target.value as BasicVisibility)}
+          >
+            <option value="PUBLIC">公開</option>
+            <option value="UNLISTED">限定公開</option>
+            <option value="PRIVATE">非公開</option>
+          </select>
+        </div>
 
-          {error && <div className="error-message">{error}</div>}
-          <div className="form-actions">
-            <button
-              type="button"
-              onClick={() => void navigate({ to: "/dashboard/playlists" })}
-              className="cancel-button"
-            >
-              キャンセル
-            </button>
-            <button
-              type="submit"
-              disabled={!title.trim() || isSubmitting}
-              className="submit-button"
-            >
-              {isSubmitting ? "保存中..." : "保存"}
-            </button>
+        <MovieManager
+          entityType="playlist"
+          entityId={id}
+          movies={movies}
+          onMoviesChange={setMovies}
+        />
+
+        {error && (
+          <div className="management-error" role="alert">
+            {error}
           </div>
-        </form>
-      </div>
-    </>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            onClick={() => void navigate(links.list)}
+            variant="outline"
+          >
+            キャンセル
+          </Button>
+          <Button
+            type="submit"
+            disabled={!title.trim() || isSubmitting}
+            className="self-start"
+          >
+            {isSubmitting ? "保存中..." : "保存"}
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }
