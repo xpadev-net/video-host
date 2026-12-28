@@ -667,9 +667,13 @@ describe("Authorization - Visibility Filtering", () => {
       });
     });
 
-    it("lets non-admin users see accessible PUBLIC, own, and LIMITED movies", () => {
+    it("lets non-admin users see accessible PUBLIC, own, and pre-resolved LIMITED movies", () => {
       expect(
-        buildMovieListAccessWhere(regularUser, ["public-author", "own-author"]),
+        buildMovieListAccessWhere(
+          regularUser,
+          ["public-author", "own-author"],
+          ["limited-movie"],
+        ),
       ).toEqual({
         OR: [
           {
@@ -679,9 +683,19 @@ describe("Authorization - Visibility Filtering", () => {
           { authorId: "user-123" },
           {
             visibility: "LIMITED",
-            viewers: { some: { userId: "user-123" } },
+            id: { in: ["limited-movie"] },
+          },
+        ],
+      });
+      expect(
+        buildMovieListAccessWhere(regularUser, ["public-author", "own-author"]),
+      ).toEqual({
+        OR: [
+          {
+            visibility: "PUBLIC",
             authorId: { in: ["public-author", "own-author"] },
           },
+          { authorId: "user-123" },
         ],
       });
     });

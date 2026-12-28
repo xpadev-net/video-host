@@ -36,6 +36,11 @@ const QuerySchema = paginationQuerySchema().extend({
     .transform((value) => value !== "false"),
 });
 
+type MoviePageResponse = PaginatedResponse<
+  FormattedMovie,
+  PageNavigation | PaginationMeta
+>;
+
 const app = new Hono<Env>();
 
 export const moviesRoute = app
@@ -53,12 +58,27 @@ export const moviesRoute = app
               select: { id: true },
             })
           ).map((profile) => profile.id);
+    const limitedMovieIds =
+      user && user.role !== "ADMIN"
+        ? (
+            await prisma.movieViewer.findMany({
+              where: {
+                userId: user.id,
+                movie: {
+                  visibility: "LIMITED",
+                  authorId: { in: accessibleAuthorIds },
+                },
+              },
+              select: { movieId: true },
+            })
+          ).map((viewer) => viewer.movieId)
+        : [];
     const authorFilter = mine && user?.role !== "ADMIN" ? undefined : author;
 
     // Others' movies additionally require a READY variant — in-flight
     // uploads stay private regardless of their stored visibility.
     const conditions: Prisma.MovieWhereInput[] = [
-      buildMovieListAccessWhere(user, accessibleAuthorIds),
+      buildMovieListAccessWhere(user, accessibleAuthorIds, limitedMovieIds),
       readyOrOwnMovieFilter(user),
     ];
     if (query) {
@@ -134,10 +154,7 @@ export const moviesRoute = app
             hasPrev,
           };
 
-    const response: PaginatedResponse<
-      FormattedMovie,
-      PageNavigation | PaginationMeta
-    > = {
+    const response: MoviePageResponse = {
       items: pageMovies.map((v) =>
         formatMovie(
           filterMovie({
