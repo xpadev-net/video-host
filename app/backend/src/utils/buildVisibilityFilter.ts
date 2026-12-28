@@ -228,6 +228,40 @@ export const canViewMovie = (
   return !movie.author || canViewProfile(movie.author, user);
 };
 
+/**
+ * Access predicate for movie listing, using pre-resolved accessible author
+ * profile IDs instead of embedding author joins and ProfileViewer subqueries
+ * in the Movie query. Callers must resolve the IDs with
+ * buildProfileAccessFilter(user) before querying.
+ */
+export const buildMovieListAccessWhere = (
+  user: User | undefined,
+  accessibleAuthorIds: readonly string[],
+): Prisma.MovieWhereInput => {
+  if (user?.role === "ADMIN") return {};
+  const authorIds = [...accessibleAuthorIds];
+  if (!user) {
+    return {
+      visibility: "PUBLIC",
+      authorId: { in: authorIds },
+    };
+  }
+  return {
+    OR: [
+      {
+        visibility: "PUBLIC",
+        authorId: { in: authorIds },
+      },
+      { authorId: user.id },
+      {
+        visibility: "LIMITED",
+        viewers: { some: { userId: user.id } },
+        authorId: { in: authorIds },
+      },
+    ],
+  };
+};
+
 export const buildVisibilityFilter = <
   T extends WhereInput = Prisma.MovieWhereInput,
 >(
