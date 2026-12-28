@@ -87,18 +87,21 @@ export type Visibility = z.infer<typeof ZVisibility>;
 // accepts only the basic visibility set.
 export type BasicVisibility = z.infer<typeof ZBasicVisibility>;
 
-export type PaginationMeta = {
+export type PageNavigation = {
   page: number;
   limit: number;
-  totalCount: number;
-  totalPages: number;
   hasNext: boolean;
   hasPrev: boolean;
 };
 
-export type PaginatedResponse<T> = {
+export type PaginationMeta = PageNavigation & {
+  totalCount: number;
+  totalPages: number;
+};
+
+export type PaginatedResponse<T, P = PaginationMeta> = {
   items: T[];
-  pagination: PaginationMeta;
+  pagination: P;
 };
 
 export type InvitationSummary = {

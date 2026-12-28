@@ -8,6 +8,7 @@ import { client } from "@/lib/client";
 type FetcherKey = {
   query: {
     page: string;
+    includeCount: "false";
     query?: string;
     author?: string;
   };
@@ -51,6 +52,7 @@ export const useMovies = (params?: Props) => {
     return {
       query: {
         page: (pageIndex + 1).toString(),
+        includeCount: "false",
         query: params?.query,
         author: params?.author,
       },

@@ -3,7 +3,12 @@ import type { Prisma } from "@prisma/client";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Env } from "@/@types/hono";
-import type { FormattedMovie, PaginatedResponse } from "@/@types/models";
+import type {
+  FormattedMovie,
+  PageNavigation,
+  PaginatedResponse,
+  PaginationMeta,
+} from "@/@types/models";
 import { filterMovie } from "@/lib/filter";
 import { formatMovie } from "@/lib/formatter";
 import { prisma } from "@/lib/prisma";
@@ -24,13 +29,18 @@ const QuerySchema = paginationQuerySchema().extend({
     .enum(["true", "false"])
     .optional()
     .transform((value) => value === "true"),
+  includeCount: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => value !== "false"),
 });
 
 const app = new Hono<Env>();
 
 export const moviesRoute = app
   .get("/", zValidator("query", QuerySchema), async (c) => {
-    const { page, limit, query, author, mine } = c.req.valid("query");
+    const { page, limit, query, author, mine, includeCount } =
+      c.req.valid("query");
     const user = c.get("user");
 
     // Others' movies additionally require a READY variant — in-flight
@@ -52,8 +62,9 @@ export const moviesRoute = app
     }
     const where: Prisma.MovieWhereInput = { AND: conditions };
 
-    // Get total count for pagination metadata
-    const totalCount = await prisma.movie.count({ where });
+    const totalCount = includeCount
+      ? await prisma.movie.count({ where })
+      : undefined;
 
     const movies = await prisma.movie.findMany({
       where,
@@ -73,16 +84,39 @@ export const moviesRoute = app
       orderBy: {
         createdAt: "desc",
       },
-      take: limit,
+      take: includeCount ? limit : limit + 1,
       skip: (page - 1) * limit,
     });
 
-    const totalPages = Math.ceil(totalCount / limit);
-    const hasNext = page < totalPages;
+    const hasNext =
+      includeCount && totalCount !== undefined
+        ? page < Math.ceil(totalCount / limit)
+        : movies.length > limit;
     const hasPrev = page > 1;
+    const pageMovies = includeCount ? movies : movies.slice(0, limit);
 
-    const response: PaginatedResponse<FormattedMovie> = {
-      items: movies.map((v) =>
+    const pagination: PageNavigation | PaginationMeta =
+      includeCount && totalCount !== undefined
+        ? {
+            page,
+            limit,
+            totalCount,
+            totalPages: Math.ceil(totalCount / limit),
+            hasNext,
+            hasPrev,
+          }
+        : {
+            page,
+            limit,
+            hasNext,
+            hasPrev,
+          };
+
+    const response: PaginatedResponse<
+      FormattedMovie,
+      PageNavigation | PaginationMeta
+    > = {
+      items: pageMovies.map((v) =>
         formatMovie(
           filterMovie({
             ...v,
@@ -93,14 +127,7 @@ export const moviesRoute = app
           }),
         ),
       ),
-      pagination: {
-        page,
-        limit,
-        totalCount,
-        totalPages,
-        hasNext,
-        hasPrev,
-      },
+      pagination,
     };
 
     return ok(c, response);
