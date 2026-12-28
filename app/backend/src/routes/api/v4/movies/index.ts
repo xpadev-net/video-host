@@ -49,37 +49,56 @@ export const moviesRoute = app
       c.req.valid("query");
     const user = c.get("user");
 
-    const accessibleAuthorIds =
-      user?.role === "ADMIN"
-        ? []
-        : (
-            await prisma.user.findMany({
-              where: buildProfileAccessFilter(user),
-              select: { id: true },
-            })
-          ).map((profile) => profile.id);
-    const limitedMovieIds =
-      user && user.role !== "ADMIN"
-        ? (
-            await prisma.movieViewer.findMany({
-              where: {
-                userId: user.id,
+    let accessibleAuthorIds: string[] = [];
+    let limitedMovieIds: string[] = [];
+    let hasOwnedMovies = false;
+    if (user?.role !== "ADMIN") {
+      const [profiles, viewers, ownMovie] = await Promise.all([
+        prisma.user.findMany({
+          where: buildProfileAccessFilter(user),
+          select: { id: true },
+        }),
+        user
+          ? prisma.movieViewer.findMany({
+              where: { userId: user.id },
+              select: {
+                movieId: true,
                 movie: {
-                  visibility: "LIMITED",
-                  authorId: { in: accessibleAuthorIds },
+                  select: { visibility: true, authorId: true },
                 },
               },
-              select: { movieId: true },
             })
-          ).map((viewer) => viewer.movieId)
-        : [];
+          : Promise.resolve([]),
+        user
+          ? prisma.movie.findFirst({
+              where: { authorId: user.id },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+      ]);
+      accessibleAuthorIds = profiles.map((profile) => profile.id);
+      const accessible = new Set(accessibleAuthorIds);
+      limitedMovieIds = viewers
+        .filter(
+          (viewer) =>
+            viewer.movie.visibility === "LIMITED" &&
+            accessible.has(viewer.movie.authorId),
+        )
+        .map((viewer) => viewer.movieId);
+      hasOwnedMovies = Boolean(ownMovie);
+    }
     const authorFilter = mine && user?.role !== "ADMIN" ? undefined : author;
 
     // Others' movies additionally require a READY variant — in-flight
     // uploads stay private regardless of their stored visibility.
     const conditions: Prisma.MovieWhereInput[] = [
-      buildMovieListAccessWhere(user, accessibleAuthorIds, limitedMovieIds),
-      readyOrOwnMovieFilter(user),
+      buildMovieListAccessWhere(
+        user,
+        accessibleAuthorIds,
+        limitedMovieIds,
+        hasOwnedMovies,
+      ),
+      readyOrOwnMovieFilter(user, hasOwnedMovies),
     ];
     if (query) {
       conditions.push({

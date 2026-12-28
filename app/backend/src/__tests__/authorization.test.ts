@@ -700,6 +700,23 @@ describe("Authorization - Visibility Filtering", () => {
       });
     });
 
+    it("omits the own-movie branch when the user owns no movies", () => {
+      expect(
+        buildMovieListAccessWhere(
+          regularUser,
+          ["public-author", "own-author"],
+          [],
+          false,
+        ),
+      ).toEqual({
+        visibility: "PUBLIC",
+        authorId: { in: ["public-author", "own-author"] },
+      });
+      expect(readyOrOwnMovieFilter(regularUser, false)).toEqual({
+        variants: { some: { status: "READY" } },
+      });
+    });
+
     it("lets admins see everything", () => {
       expect(buildMovieListAccessWhere(adminUser, [])).toEqual({});
     });
