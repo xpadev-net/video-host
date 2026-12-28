@@ -14,25 +14,68 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it("restores a tab only for the same login and ignores old shared selections", () => {
+it("remembers the profile for the same login across fresh stores but keeps tabs and admin mode isolated", () => {
   localStorage.setItem("dashboard-selected-profile", JSON.stringify("legacy"));
   const first = createStore();
   first.set(restoreLoginAtom, "one");
   expect(first.get(selectedProfileIdAtom)).toBeNull();
   first.set(adminModeAtom, true);
-  first.set(selectedAccountIdAtom, "other");
   first.set(selectedProfileIdAtom, "p");
+  sessionStorage.clear();
   const reload = createStore();
   reload.set(restoreLoginAtom, "one");
-  expect(reload.get(selectionAtom)).toEqual(first.get(selectionAtom));
-  reload.set(adminModeAtom, false);
-  expect(reload.get(selectedAccountIdAtom)).toBeNull();
-  expect(reload.get(selectedProfileIdAtom)).toBeNull();
-  first.set(restoreLoginAtom, "two");
-  expect(first.get(selectionAtom)).toMatchObject({
+  expect(reload.get(selectionAtom)).toEqual({
+    login: "one",
+    admin: false,
+    account: null,
+    profile: "p",
+    choose: false,
+  });
+
+  // A selection changed in one tab stays local to that tab's session.
+  sessionStorage.clear();
+  const otherTab = createStore();
+  otherTab.set(restoreLoginAtom, "one");
+  otherTab.set(selectedProfileIdAtom, "q");
+  expect(first.get(selectedProfileIdAtom)).toBe("p");
+  expect(reload.get(selectedProfileIdAtom)).toBe("p");
+
+  sessionStorage.clear();
+  const nextLogin = createStore();
+  nextLogin.set(restoreLoginAtom, "two");
+  expect(nextLogin.get(selectionAtom)).toEqual({
+    login: "two",
     admin: false,
     account: null,
     profile: null,
+    choose: false,
+  });
+
+  sessionStorage.clear();
+  const delegated = createStore();
+  delegated.set(restoreLoginAtom, "one");
+  expect(delegated.get(selectedProfileIdAtom)).toBe("q");
+  delegated.set(restoreLoginAtom, null);
+  sessionStorage.clear();
+  delegated.set(restoreLoginAtom, "one");
+  expect(delegated.get(selectedProfileIdAtom)).toBeNull();
+});
+
+it("does not persist delegated account or admin selections", () => {
+  const first = createStore();
+  first.set(restoreLoginAtom, "one");
+  first.set(adminModeAtom, true);
+  first.set(selectedAccountIdAtom, "other");
+  first.set(selectedProfileIdAtom, "delegated-profile");
+  sessionStorage.clear();
+  const reload = createStore();
+  reload.set(restoreLoginAtom, "one");
+  expect(reload.get(selectionAtom)).toEqual({
+    login: "one",
+    admin: false,
+    account: null,
+    profile: null,
+    choose: false,
   });
 });
 it("isolates history by profile and mode even for delayed player cleanup", () => {
