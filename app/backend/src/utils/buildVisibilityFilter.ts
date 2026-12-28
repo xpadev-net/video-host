@@ -237,6 +237,7 @@ export const canViewMovie = (
 export const buildMovieListAccessWhere = (
   user: User | undefined,
   accessibleAuthorIds: readonly string[],
+  limitedMovieIds: readonly string[] = [],
 ): Prisma.MovieWhereInput => {
   if (user?.role === "ADMIN") return {};
   const authorIds = [...accessibleAuthorIds];
@@ -246,20 +247,20 @@ export const buildMovieListAccessWhere = (
       authorId: { in: authorIds },
     };
   }
-  return {
-    OR: [
-      {
-        visibility: "PUBLIC",
-        authorId: { in: authorIds },
-      },
-      { authorId: user.id },
-      {
-        visibility: "LIMITED",
-        viewers: { some: { userId: user.id } },
-        authorId: { in: authorIds },
-      },
-    ],
-  };
+  const access: Prisma.MovieWhereInput[] = [
+    {
+      visibility: "PUBLIC",
+      authorId: { in: authorIds },
+    },
+    { authorId: user.id },
+  ];
+  if (limitedMovieIds.length > 0) {
+    access.push({
+      visibility: "LIMITED",
+      id: { in: [...limitedMovieIds] },
+    });
+  }
+  return { OR: access };
 };
 
 export const buildVisibilityFilter = <

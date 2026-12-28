@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { zValidator } from "@hono/zod-validator";
 import type { Prisma } from "@prisma/client";
 import { Hono } from "hono";
@@ -12,6 +13,7 @@ import type {
 import { filterMovie } from "@/lib/filter";
 import { formatMovie } from "@/lib/formatter";
 import { prisma } from "@/lib/prisma";
+import { getCachedJson, setCachedJson } from "@/lib/redis";
 import { movieRoute } from "@/routes/api/v4/movies/[movie]";
 import {
   buildMovieListAccessWhere,
@@ -36,6 +38,12 @@ const QuerySchema = paginationQuerySchema().extend({
     .transform((value) => value !== "false"),
 });
 
+const MOVIE_LIST_CACHE_TTL_SECONDS = 30;
+type MoviePageResponse = PaginatedResponse<
+  FormattedMovie,
+  PageNavigation | PaginationMeta
+>;
+
 const app = new Hono<Env>();
 
 export const moviesRoute = app
@@ -43,6 +51,26 @@ export const moviesRoute = app
     const { page, limit, query, author, mine, includeCount } =
       c.req.valid("query");
     const user = c.get("user");
+
+    const cacheKey = !includeCount
+      ? `video:movies:list:${createHash("sha256")
+          .update(
+            JSON.stringify({
+              userId: user?.id ?? null,
+              role: user?.role ?? null,
+              page,
+              limit,
+              query: query ?? null,
+              author: author ?? null,
+              mine,
+            }),
+          )
+          .digest("hex")}`
+      : null;
+    if (cacheKey) {
+      const cached = await getCachedJson<MoviePageResponse>(cacheKey);
+      if (cached) return ok(c, cached);
+    }
 
     const accessibleAuthorIds =
       user?.role === "ADMIN"
@@ -53,12 +81,27 @@ export const moviesRoute = app
               select: { id: true },
             })
           ).map((profile) => profile.id);
+    const limitedMovieIds =
+      user && user.role !== "ADMIN"
+        ? (
+            await prisma.movieViewer.findMany({
+              where: {
+                userId: user.id,
+                movie: {
+                  visibility: "LIMITED",
+                  authorId: { in: accessibleAuthorIds },
+                },
+              },
+              select: { movieId: true },
+            })
+          ).map((viewer) => viewer.movieId)
+        : [];
     const authorFilter = mine && user?.role !== "ADMIN" ? undefined : author;
 
     // Others' movies additionally require a READY variant — in-flight
     // uploads stay private regardless of their stored visibility.
     const conditions: Prisma.MovieWhereInput[] = [
-      buildMovieListAccessWhere(user, accessibleAuthorIds),
+      buildMovieListAccessWhere(user, accessibleAuthorIds, limitedMovieIds),
       readyOrOwnMovieFilter(user),
     ];
     if (query) {
@@ -134,10 +177,7 @@ export const moviesRoute = app
             hasPrev,
           };
 
-    const response: PaginatedResponse<
-      FormattedMovie,
-      PageNavigation | PaginationMeta
-    > = {
+    const response: MoviePageResponse = {
       items: pageMovies.map((v) =>
         formatMovie(
           filterMovie({
@@ -152,6 +192,9 @@ export const moviesRoute = app
       pagination,
     };
 
+    if (cacheKey) {
+      await setCachedJson(cacheKey, response, MOVIE_LIST_CACHE_TTL_SECONDS);
+    }
     return ok(c, response);
   })
   .route("/", movieRoute);
