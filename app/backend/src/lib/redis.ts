@@ -165,32 +165,6 @@ export const getQueuePosition = async (movieId: string): Promise<number> => {
   return positions.get(movieId) ?? -1; // -1: not in queue
 };
 
-export const getCachedJson = async <T = unknown>(
-  key: string,
-): Promise<T | null> => {
-  try {
-    const client = await getRedisClient();
-    const value = await client.get(key);
-    return value ? (JSON.parse(value) as T) : null;
-  } catch {
-    /* Cache is optional; fall back to the database. */
-    return null;
-  }
-};
-
-export const setCachedJson = async (
-  key: string,
-  value: unknown,
-  ttlSeconds: number,
-): Promise<void> => {
-  try {
-    const client = await getRedisClient();
-    await client.setEx(key, ttlSeconds, JSON.stringify(value));
-  } catch {
-    /* Cache is optional; the response is still returned. */
-  }
-};
-
 export const closeRedis = async (): Promise<void> => {
   const client = redisClient;
   redisClient = null;

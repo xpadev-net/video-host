@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { zValidator } from "@hono/zod-validator";
 import type { Prisma } from "@prisma/client";
 import { Hono } from "hono";
@@ -13,7 +12,6 @@ import type {
 import { filterMovie } from "@/lib/filter";
 import { formatMovie } from "@/lib/formatter";
 import { prisma } from "@/lib/prisma";
-import { getCachedJson, setCachedJson } from "@/lib/redis";
 import { movieRoute } from "@/routes/api/v4/movies/[movie]";
 import {
   buildMovieListAccessWhere,
@@ -38,7 +36,6 @@ const QuerySchema = paginationQuerySchema().extend({
     .transform((value) => value !== "false"),
 });
 
-const MOVIE_LIST_CACHE_TTL_SECONDS = 30;
 type MoviePageResponse = PaginatedResponse<
   FormattedMovie,
   PageNavigation | PaginationMeta
@@ -51,26 +48,6 @@ export const moviesRoute = app
     const { page, limit, query, author, mine, includeCount } =
       c.req.valid("query");
     const user = c.get("user");
-
-    const cacheKey = !includeCount
-      ? `video:movies:list:${createHash("sha256")
-          .update(
-            JSON.stringify({
-              userId: user?.id ?? null,
-              role: user?.role ?? null,
-              page,
-              limit,
-              query: query ?? null,
-              author: author ?? null,
-              mine,
-            }),
-          )
-          .digest("hex")}`
-      : null;
-    if (cacheKey) {
-      const cached = await getCachedJson<MoviePageResponse>(cacheKey);
-      if (cached) return ok(c, cached);
-    }
 
     const accessibleAuthorIds =
       user?.role === "ADMIN"
@@ -192,9 +169,6 @@ export const moviesRoute = app
       pagination,
     };
 
-    if (cacheKey) {
-      await setCachedJson(cacheKey, response, MOVIE_LIST_CACHE_TTL_SECONDS);
-    }
     return ok(c, response);
   })
   .route("/", movieRoute);

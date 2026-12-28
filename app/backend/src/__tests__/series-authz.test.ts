@@ -34,8 +34,6 @@ vi.mock("@/lib/s3", async (importOriginal) => ({
 vi.mock("@/lib/redis", () => ({
   addEncodeJob: vi.fn(),
   setEncodeProgress: vi.fn(),
-  getCachedJson: vi.fn().mockResolvedValue(null),
-  setCachedJson: vi.fn(),
 }));
 
 import { moviesRoute } from "../routes/api/v4/movies";

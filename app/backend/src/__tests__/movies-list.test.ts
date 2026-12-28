@@ -11,8 +11,6 @@ vi.mock("@/lib/prisma", () => ({ prisma: database }));
 vi.mock("@/lib/redis", () => ({
   addEncodeJob: vi.fn(),
   setEncodeProgress: vi.fn(),
-  getCachedJson: vi.fn().mockResolvedValue(null),
-  setCachedJson: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/s3", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/s3")>()),
@@ -21,7 +19,6 @@ vi.mock("@/lib/s3", async (importOriginal) => ({
   getTmpFileSize: vi.fn(),
 }));
 
-import { getCachedJson } from "@/lib/redis";
 import { moviesRoute } from "../routes/api/v4/movies";
 
 const app = new Hono<Env>();
@@ -50,7 +47,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   database.user.findMany.mockResolvedValue([{ id: "alice" }]);
   database.movieViewer.findMany.mockResolvedValue([]);
-  vi.mocked(getCachedJson).mockResolvedValue(null);
 });
 
 describe("movie list pagination", () => {
@@ -98,27 +94,6 @@ describe("movie list pagination", () => {
       hasNext: true,
       hasPrev: false,
     });
-  });
-
-  it("serves non-counted lists from the shared cache when present", async () => {
-    const cached = {
-      items: [],
-      pagination: {
-        page: 1,
-        limit: 30,
-        hasNext: false,
-        hasPrev: false,
-      },
-    };
-    vi.mocked(getCachedJson).mockResolvedValueOnce(cached);
-
-    const res = await app.request("/movies?limit=30&includeCount=false");
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body.data).toEqual(cached);
-    expect(database.user.findMany).not.toHaveBeenCalled();
-    expect(database.movie.findMany).not.toHaveBeenCalled();
   });
 
   it("reports no next page when the extra row is absent", async () => {
