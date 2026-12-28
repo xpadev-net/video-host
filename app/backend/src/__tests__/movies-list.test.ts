@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../@types/hono";
 
 const database = vi.hoisted(() => ({
-  movie: { count: vi.fn(), findMany: vi.fn() },
+  movie: { count: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
   movieViewer: { findMany: vi.fn() },
   user: { findMany: vi.fn() },
 }));
@@ -47,6 +47,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   database.user.findMany.mockResolvedValue([{ id: "alice" }]);
   database.movieViewer.findMany.mockResolvedValue([]);
+  database.movie.findFirst.mockResolvedValue(null);
 });
 
 describe("movie list pagination", () => {

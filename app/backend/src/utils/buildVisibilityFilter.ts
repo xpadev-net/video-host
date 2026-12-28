@@ -142,19 +142,24 @@ const buildAccessFilter = <T extends WhereInput>(
  */
 export const readyOrOwnMovieFilter = (
   user?: User,
+  includeOwn = true,
 ): FilterSchema<Prisma.MovieWhereInput> => {
   if (user?.role === "ADMIN") {
     return {};
   }
-  const conditions: FilterSchema<Prisma.MovieWhereInput>[] = [
-    { variants: { some: { status: "READY" } } },
-  ];
-  if (user) {
-    conditions.push({
-      authorId: user.id,
-    } as FilterSchema<Prisma.MovieWhereInput>);
+  if (!user) {
+    return {
+      OR: [{ variants: { some: { status: "READY" } } }],
+    } as FilterSchema<Prisma.MovieWhereInput>;
   }
-  return { OR: conditions } as FilterSchema<Prisma.MovieWhereInput>;
+  if (!includeOwn) {
+    return {
+      variants: { some: { status: "READY" } },
+    } as FilterSchema<Prisma.MovieWhereInput>;
+  }
+  return {
+    OR: [{ variants: { some: { status: "READY" } } }, { authorId: user.id }],
+  } as FilterSchema<Prisma.MovieWhereInput>;
 };
 
 /**
@@ -238,6 +243,7 @@ export const buildMovieListAccessWhere = (
   user: User | undefined,
   accessibleAuthorIds: readonly string[],
   limitedMovieIds: readonly string[] = [],
+  includeOwnMovies = true,
 ): Prisma.MovieWhereInput => {
   if (user?.role === "ADMIN") return {};
   const authorIds = [...accessibleAuthorIds];
@@ -252,15 +258,17 @@ export const buildMovieListAccessWhere = (
       visibility: "PUBLIC",
       authorId: { in: authorIds },
     },
-    { authorId: user.id },
   ];
+  if (includeOwnMovies) {
+    access.push({ authorId: user.id });
+  }
   if (limitedMovieIds.length > 0) {
     access.push({
       visibility: "LIMITED",
       id: { in: [...limitedMovieIds] },
     });
   }
-  return { OR: access };
+  return access.length === 1 ? access[0] : { OR: access };
 };
 
 export const buildVisibilityFilter = <
