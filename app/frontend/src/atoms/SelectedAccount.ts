@@ -16,11 +16,30 @@ const empty: Selection = {
   choose: false,
 };
 const key = "video-host:selection";
+const rememberedProfileKey = "video-host:remembered-profile";
 const personal = atom(empty);
 const administration = atom<Selection | null>(null);
 
-// Keep the personal profile intact while managing another account. Only
-// personal selections may survive a reload, scoped to the same login.
+const readRememberedProfile = (login: string): string | null => {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(rememberedProfileKey) ?? "null",
+    );
+    if (saved?.login === login && typeof saved.profile === "string") {
+      return saved.profile;
+    }
+  } catch {
+    /* Ignore unavailable or invalid storage. */
+  }
+  return null;
+};
+
+// Use the login session ID, never the cookie or bearer token. Keep the
+// personal profile intact while managing another account. Only personal
+// selections may survive a reload, scoped to the same login. The active tab's
+// selection stays in sessionStorage; only the personal profile choice is also
+// remembered for a fresh tab/window on the same login. Admin mode and
+// delegated accounts are never restored across tabs.
 export const selectionAtom = atom(
   (get) => get(administration) ?? get(personal),
   (get, set, change: Partial<Omit<Selection, "admin">>) => {
@@ -35,6 +54,18 @@ export const selectionAtom = atom(
     try {
       if (next.login) sessionStorage.setItem(key, JSON.stringify(next));
       else sessionStorage.removeItem(key);
+      if (!next.login) {
+        localStorage.removeItem(rememberedProfileKey);
+      } else if (next.account === null) {
+        if (next.profile) {
+          localStorage.setItem(
+            rememberedProfileKey,
+            JSON.stringify({ login: next.login, profile: next.profile }),
+          );
+        } else if (next.choose) {
+          localStorage.removeItem(rememberedProfileKey);
+        }
+      }
     } catch {
       /* In-memory selection remains usable. */
     }
@@ -59,6 +90,15 @@ export const restoreLoginAtom = atom(null, (get, set, login: string | null) => {
       }
     } catch {
       /* Ignore unavailable or invalid storage. */
+    }
+    const rememberedProfile = readRememberedProfile(login);
+    if (rememberedProfile) {
+      set(selectionAtom, {
+        ...empty,
+        login,
+        profile: rememberedProfile,
+      });
+      return;
     }
   }
   set(selectionAtom, { ...empty, login });

@@ -2,12 +2,15 @@ import type { InferResponseType } from "hono";
 import { useAtomValue } from "jotai";
 import useSWRInfinite from "swr/infinite";
 import { selectedProfileIdAtom } from "@/atoms/SelectedAccount";
+import { MovieListPageSize } from "@/constants/pagination";
 import { client } from "@/lib/client";
 
 // Define the Key type matching what getKey returns and fetcher expects
 type FetcherKey = {
   query: {
     page: string;
+    limit: string;
+    includeCount: "false";
     query?: string;
     author?: string;
   };
@@ -51,6 +54,8 @@ export const useMovies = (params?: Props) => {
     return {
       query: {
         page: (pageIndex + 1).toString(),
+        limit: MovieListPageSize.toString(),
+        includeCount: "false",
         query: params?.query,
         author: params?.author,
       },

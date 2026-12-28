@@ -142,19 +142,24 @@ const buildAccessFilter = <T extends WhereInput>(
  */
 export const readyOrOwnMovieFilter = (
   user?: User,
+  includeOwn = true,
 ): FilterSchema<Prisma.MovieWhereInput> => {
   if (user?.role === "ADMIN") {
     return {};
   }
-  const conditions: FilterSchema<Prisma.MovieWhereInput>[] = [
-    { variants: { some: { status: "READY" } } },
-  ];
-  if (user) {
-    conditions.push({
-      authorId: user.id,
-    } as FilterSchema<Prisma.MovieWhereInput>);
+  if (!user) {
+    return {
+      OR: [{ variants: { some: { status: "READY" } } }],
+    } as FilterSchema<Prisma.MovieWhereInput>;
   }
-  return { OR: conditions } as FilterSchema<Prisma.MovieWhereInput>;
+  if (!includeOwn) {
+    return {
+      variants: { some: { status: "READY" } },
+    } as FilterSchema<Prisma.MovieWhereInput>;
+  }
+  return {
+    OR: [{ variants: { some: { status: "READY" } } }, { authorId: user.id }],
+  } as FilterSchema<Prisma.MovieWhereInput>;
 };
 
 /**
@@ -226,6 +231,44 @@ export const canViewMovie = (
   }
   if (!contentVisible) return false;
   return !movie.author || canViewProfile(movie.author, user);
+};
+
+/**
+ * Access predicate for movie listing, using pre-resolved accessible author
+ * profile IDs instead of embedding author joins and ProfileViewer subqueries
+ * in the Movie query. Callers must resolve the IDs with
+ * buildProfileAccessFilter(user) before querying.
+ */
+export const buildMovieListAccessWhere = (
+  user: User | undefined,
+  accessibleAuthorIds: readonly string[],
+  limitedMovieIds: readonly string[] = [],
+  includeOwnMovies = true,
+): Prisma.MovieWhereInput => {
+  if (user?.role === "ADMIN") return {};
+  const authorIds = [...accessibleAuthorIds];
+  if (!user) {
+    return {
+      visibility: "PUBLIC",
+      authorId: { in: authorIds },
+    };
+  }
+  const access: Prisma.MovieWhereInput[] = [
+    {
+      visibility: "PUBLIC",
+      authorId: { in: authorIds },
+    },
+  ];
+  if (includeOwnMovies) {
+    access.push({ authorId: user.id });
+  }
+  if (limitedMovieIds.length > 0) {
+    access.push({
+      visibility: "LIMITED",
+      id: { in: [...limitedMovieIds] },
+    });
+  }
+  return access.length === 1 ? access[0] : { OR: access };
 };
 
 export const buildVisibilityFilter = <

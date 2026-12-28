@@ -116,6 +116,10 @@ export function VideosPage() {
   }
 
   const movies = moviesData?.items || [];
+  const exactPagination =
+    moviesData?.pagination && "totalCount" in moviesData.pagination
+      ? moviesData.pagination
+      : undefined;
 
   return (
     <div>
@@ -230,12 +234,12 @@ export function VideosPage() {
           ))}
         </div>
       )}
-      {!error && moviesData?.pagination && (
+      {!error && exactPagination && (
         <PaginationControls
           onPageChange={setPage}
           page={page}
-          totalCount={moviesData.pagination.totalCount}
-          totalPages={moviesData.pagination.totalPages}
+          totalCount={exactPagination.totalCount}
+          totalPages={exactPagination.totalPages}
         />
       )}
     </div>

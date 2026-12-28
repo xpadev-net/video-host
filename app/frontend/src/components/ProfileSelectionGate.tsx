@@ -131,7 +131,7 @@ export function ProfileSelectionGate({ children }: { children: ReactNode }) {
       </h1>
       <p className="mb-4">
         {profiles?.length
-          ? "このタブで利用するプロフィールを選択してください。"
+          ? "利用するプロフィールを選択してください。"
           : "プロフィールを作成して利用を開始してください。"}
       </p>
       <AccountSwitcher />

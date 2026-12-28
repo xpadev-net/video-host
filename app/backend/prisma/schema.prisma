@@ -286,6 +286,7 @@ model Movie {
   viewers      MovieViewer[]
 
   @@index([visibility, createdAt])
+  @@index([createdAt])
   @@index([seriesId, order, createdAt])
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { User } from "@/@types/account";
 import {
   buildMovieAccessWhere,
+  buildMovieListAccessWhere,
   buildProfileAccessFilter,
   buildVisibilityFilter,
   canViewMovie,
@@ -655,6 +656,69 @@ describe("Authorization - Visibility Filtering", () => {
       expect(canViewProfile(profile, regularUser)).toBe(true);
       expect(canViewProfile(profile, otherUser)).toBe(true);
       expect(canViewProfile(profile, adminUser)).toBe(true);
+    });
+  });
+
+  describe("buildMovieListAccessWhere", () => {
+    it("restricts anonymous users to PUBLIC movies by accessible authors", () => {
+      expect(buildMovieListAccessWhere(undefined, ["public-author"])).toEqual({
+        visibility: "PUBLIC",
+        authorId: { in: ["public-author"] },
+      });
+    });
+
+    it("lets non-admin users see accessible PUBLIC, own, and pre-resolved LIMITED movies", () => {
+      expect(
+        buildMovieListAccessWhere(
+          regularUser,
+          ["public-author", "own-author"],
+          ["limited-movie"],
+        ),
+      ).toEqual({
+        OR: [
+          {
+            visibility: "PUBLIC",
+            authorId: { in: ["public-author", "own-author"] },
+          },
+          { authorId: "user-123" },
+          {
+            visibility: "LIMITED",
+            id: { in: ["limited-movie"] },
+          },
+        ],
+      });
+      expect(
+        buildMovieListAccessWhere(regularUser, ["public-author", "own-author"]),
+      ).toEqual({
+        OR: [
+          {
+            visibility: "PUBLIC",
+            authorId: { in: ["public-author", "own-author"] },
+          },
+          { authorId: "user-123" },
+        ],
+      });
+    });
+
+    it("omits the own-movie branch when the user owns no movies", () => {
+      expect(
+        buildMovieListAccessWhere(
+          regularUser,
+          ["public-author", "own-author"],
+          [],
+          false,
+        ),
+      ).toEqual({
+        visibility: "PUBLIC",
+        authorId: { in: ["public-author", "own-author"] },
+      });
+      expect(readyOrOwnMovieFilter(regularUser, false)).toEqual({
+        variants: { some: { status: "READY" } },
+      });
+    });
+
+    it("lets admins see everything", () => {
+      expect(buildMovieListAccessWhere(adminUser, [])).toEqual({});
     });
   });
 
