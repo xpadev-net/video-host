@@ -14,7 +14,8 @@ import { formatMovie } from "@/lib/formatter";
 import { prisma } from "@/lib/prisma";
 import { movieRoute } from "@/routes/api/v4/movies/[movie]";
 import {
-  buildVisibilityFilter,
+  buildMovieListAccessWhere,
+  buildProfileAccessFilter,
   canViewOwnedEntity,
   readyOrOwnMovieFilter,
 } from "@/utils/buildVisibilityFilter";
@@ -43,24 +44,45 @@ export const moviesRoute = app
       c.req.valid("query");
     const user = c.get("user");
 
+    const accessibleAuthorIds =
+      user?.role === "ADMIN"
+        ? []
+        : (
+            await prisma.user.findMany({
+              where: buildProfileAccessFilter(user),
+              select: { id: true },
+            })
+          ).map((profile) => profile.id);
+    const authorFilter = mine && user?.role !== "ADMIN" ? undefined : author;
+
     // Others' movies additionally require a READY variant — in-flight
     // uploads stay private regardless of their stored visibility.
     const conditions: Prisma.MovieWhereInput[] = [
-      buildVisibilityFilter<Prisma.MovieWhereInput>(
-        user,
-        query,
-        mine && user?.role !== "ADMIN" ? undefined : author,
-        true,
-      ),
+      buildMovieListAccessWhere(user, accessibleAuthorIds),
       readyOrOwnMovieFilter(user),
     ];
+    if (query) {
+      conditions.push({
+        OR: [
+          { title: { contains: query } },
+          { description: { contains: query } },
+        ],
+      });
+    }
+    if (authorFilter) {
+      conditions.push({ authorId: authorFilter });
+    }
     if (mine) {
       if (!user) unauthorized("Authentication required");
       conditions.push({
         authorId: user.role === "ADMIN" && author ? author : user.id,
       });
     }
-    const where: Prisma.MovieWhereInput = { AND: conditions };
+    const activeConditions = conditions.filter(
+      (condition) => Object.keys(condition).length > 0,
+    );
+    const where: Prisma.MovieWhereInput =
+      activeConditions.length > 0 ? { AND: activeConditions } : {};
 
     const totalCount = includeCount
       ? await prisma.movie.count({ where })

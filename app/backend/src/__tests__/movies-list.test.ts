@@ -4,6 +4,7 @@ import type { Env } from "../@types/hono";
 
 const database = vi.hoisted(() => ({
   movie: { count: vi.fn(), findMany: vi.fn() },
+  user: { findMany: vi.fn() },
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: database }));
 vi.mock("@/lib/redis", () => ({
@@ -41,7 +42,10 @@ const movie = (id: string) => ({
   createdAt: new Date("2026-01-02T03:04:05.000Z"),
 });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  database.user.findMany.mockResolvedValue([{ id: "alice" }]);
+});
 
 describe("movie list pagination", () => {
   it("returns exact pagination by default", async () => {
@@ -52,6 +56,10 @@ describe("movie list pagination", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
+    expect(database.user.findMany).toHaveBeenCalledWith({
+      where: { visibility: "PUBLIC" },
+      select: { id: true },
+    });
     expect(database.movie.count).toHaveBeenCalledTimes(1);
     expect(database.movie.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ take: 1, skip: 0 }),
