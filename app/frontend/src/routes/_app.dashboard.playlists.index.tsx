@@ -1,13 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
+import { ListVideo, Plus } from "lucide-react";
 import { type SetStateAction, useCallback, useEffect, useState } from "react";
 import {
   selectedAccountIdAtom,
   selectedProfileIdAtom,
 } from "@/atoms/SelectedAccount";
+import { useManagementLinks } from "@/components/Admin/ManagedLink";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
 import { PaginationControls } from "@/components/Dashboard/PaginationControls";
 import { useConfirm, useNotify } from "@/components/Feedback/FeedbackProvider";
+import { Button } from "@/components/ui/button";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { useMyPlaylists } from "@/hooks/useDashboard";
 import { useSelf } from "@/hooks/useUser";
 import { authClient } from "@/lib/auth-client";
@@ -19,7 +23,8 @@ export const Route = createFileRoute("/_app/dashboard/playlists/")({
   component: PlaylistsPage,
 });
 
-function PlaylistsPage() {
+export function PlaylistsPage() {
+  const links = useManagementLinks("playlists");
   const { data: user, isLoading: isUserLoading } = useSelf();
   const { data: authSession } = authClient.useSession();
   const sessionUserId = authSession?.user.id;
@@ -65,7 +70,12 @@ function PlaylistsPage() {
     },
     [selectedAccountId, selectedProfileId, sessionUserId],
   );
-  const { data: playlistsData, error, mutate } = useMyPlaylists(page);
+  const {
+    data: playlistsData,
+    error,
+    isLoading,
+    mutate,
+  } = useMyPlaylists(page);
   const confirm = useConfirm();
   const notify = useNotify();
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -101,90 +111,101 @@ function PlaylistsPage() {
   };
 
   if (isUserLoading) return <DashboardLoading />;
-  if (!user) return <div>ログインしてください</div>;
+  if (!user) return <PageState title="ログインしてください" />;
 
   const playlists = playlistsData?.items || [];
 
   return (
-    <>
-      <div className="playlists-page">
-        <div className="page-header">
-          <h1>プレイリスト管理</h1>
-          <Link to="/dashboard/playlists/new" className="new-button">
-            + 新規作成
-          </Link>
-        </div>
+    <div>
+      <PageHeader
+        title="プレイリスト管理"
+        action={
+          <Button asChild>
+            <Link {...links.create}>
+              <Plus aria-hidden="true" />
+              新規作成
+            </Link>
+          </Button>
+        }
+      />
 
-        {error ? (
-          <div className="empty-state" role="alert">
-            <p>プレイリストを読み込めませんでした</p>
-            <button
-              className="action-btn"
-              onClick={() => void mutate()}
-              type="button"
-            >
-              再試行
-            </button>
-            {page > 1 && (
-              <button
-                className="action-btn"
-                onClick={() => setPage(page - 1)}
+      {error ? (
+        <PageState
+          alert
+          title="プレイリストを読み込めませんでした"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => void mutate()}
                 type="button"
               >
-                前のページへ戻る
-              </button>
-            )}
-          </div>
-        ) : playlists.length === 0 ? (
-          <div className="empty-state">
-            <p>プレイリストがありません</p>
-            <Link to="/dashboard/playlists/new">最初のプレイリストを作成</Link>
-          </div>
-        ) : (
-          <div className="playlists-list">
-            {playlists.map((playlist) => (
-              <div key={playlist.id} className="playlist-item">
-                <div className="playlist-info">
-                  <h3>{playlist.title}</h3>
-                  <div className="playlist-meta">
-                    <span
-                      className={`visibility-badge ${playlist.visibility.toLowerCase()}`}
-                    >
-                      {visibility2str(playlist.visibility)}
-                    </span>
-                    <span>{playlist.movies?.length || 0}本の動画</span>
-                  </div>
-                </div>
-                <div className="playlist-actions">
-                  <Link
-                    to="/dashboard/playlists/$id/edit"
-                    params={{ id: playlist.id }}
-                    className="action-btn"
-                  >
-                    編集
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(playlist.id)}
-                    disabled={deletingId === playlist.id}
-                    className="action-btn delete"
-                  >
-                    {deletingId === playlist.id ? "削除中..." : "削除"}
-                  </button>
+                再試行
+              </Button>
+              {page > 1 && (
+                <Button
+                  variant="outline"
+                  onClick={() => setPage(page - 1)}
+                  type="button"
+                >
+                  前のページへ戻る
+                </Button>
+              )}
+            </div>
+          }
+        />
+      ) : isLoading ? (
+        <DashboardLoading />
+      ) : playlists.length === 0 ? (
+        <PageState
+          icon={<ListVideo aria-hidden="true" />}
+          title="プレイリストがありません"
+          action={
+            <Button variant="outline" asChild>
+              <Link {...links.create}>最初のプレイリストを作成</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <div className="management-list">
+          {playlists.map((playlist) => (
+            <div key={playlist.id} className="management-item">
+              <div className="management-info">
+                <h2>{playlist.title}</h2>
+                <div className="management-meta">
+                  <span className="management-badge">
+                    {visibility2str(playlist.visibility)}
+                  </span>
+                  <span>{playlist.movies?.length || 0}本の動画</span>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-        {!error && playlistsData?.pagination && (
-          <PaginationControls
-            onPageChange={setPage}
-            page={page}
-            totalCount={playlistsData.pagination.totalCount}
-            totalPages={playlistsData.pagination.totalPages}
-          />
-        )}
-      </div>
-    </>
+              <div className="management-actions">
+                <Button asChild size="sm" variant="outline">
+                  <Link {...links.edit(playlist.id)}>編集</Link>
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => handleDelete(playlist.id)}
+                  disabled={deletingId === playlist.id}
+                  variant="ghost"
+                  size="sm"
+                  className="management-delete"
+                >
+                  {deletingId === playlist.id ? "削除中..." : "削除"}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {!error && playlistsData?.pagination && (
+        <PaginationControls
+          onPageChange={setPage}
+          page={page}
+          totalCount={playlistsData.pagination.totalCount}
+          totalPages={playlistsData.pagination.totalPages}
+        />
+      )}
+    </div>
   );
 }

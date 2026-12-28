@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { DashboardPageSize } from "@/constants/pagination";
 
 type PaginationControlsProps = {
@@ -27,22 +28,22 @@ export function PaginationControls({
         {totalPages}ページ）
       </p>
       <div className="flex gap-2">
-        <button
-          className="rounded-md border border-border px-3 py-2 text-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+        <Button
+          variant="outline"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
           type="button"
         >
           前へ
-        </button>
-        <button
-          className="rounded-md border border-border px-3 py-2 text-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+        </Button>
+        <Button
+          variant="outline"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
           type="button"
         >
           次へ
-        </button>
+        </Button>
       </div>
     </nav>
   );

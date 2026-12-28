@@ -7,7 +7,10 @@ import {
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
+import { CircleAlert, House, LoaderCircle, RotateCw } from "lucide-react";
 import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { PageState } from "@/components/ui/page";
 import { SiteName } from "@/contexts/env";
 import { Providers } from "@/providers";
 
@@ -37,28 +40,59 @@ function RootComponent() {
 
 function NotFoundPage() {
   return (
-    <main className="mx-auto max-w-2xl p-8 text-center">
-      <h1 className="text-2xl font-bold">ページが見つかりません</h1>
-      <p className="mt-2">URLをご確認ください。</p>
-      <a className="mt-4 inline-block text-primary underline" href="/">
-        ホームへ戻る
-      </a>
+    <main className="grid min-h-dvh place-items-center">
+      <PageState
+        standalone
+        icon={
+          <span className="block text-8xl font-bold tracking-tighter text-foreground/20 sm:text-9xl">
+            404
+          </span>
+        }
+        title="ページが見つかりません"
+        description="お探しのページは移動または削除された可能性があります。"
+        action={
+          <Button asChild>
+            <a href="/">
+              <House aria-hidden="true" />
+              ホームへ戻る
+            </a>
+          </Button>
+        }
+      />
     </main>
   );
 }
 
 function ErrorPage() {
   return (
-    <main className="mx-auto max-w-2xl p-8 text-center" role="alert">
-      <h1 className="text-2xl font-bold">エラーが発生しました</h1>
-      <p className="mt-2">ページを再読み込みしてください。</p>
+    <main className="grid min-h-dvh place-items-center">
+      <PageState
+        standalone
+        alert
+        icon={<CircleAlert className="size-12" />}
+        title="エラーが発生しました"
+        description="ページを再読み込みしてください。"
+        action={
+          <Button type="button" onClick={() => window.location.reload()}>
+            <RotateCw aria-hidden="true" />
+            再読み込み
+          </Button>
+        }
+      />
     </main>
   );
 }
 
 function PendingPage() {
   return (
-    <main className="mx-auto max-w-2xl p-8 text-center" aria-live="polite">
+    <main
+      className="flex min-h-dvh items-center justify-center gap-2 text-sm text-muted-foreground"
+      aria-live="polite"
+    >
+      <LoaderCircle
+        aria-hidden="true"
+        className="size-5 motion-safe:animate-spin"
+      />
       読み込み中...
     </main>
   );

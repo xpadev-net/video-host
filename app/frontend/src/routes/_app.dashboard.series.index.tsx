@@ -1,13 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
+import { Library, Plus } from "lucide-react";
 import { type SetStateAction, useCallback, useEffect, useState } from "react";
 import {
   selectedAccountIdAtom,
   selectedProfileIdAtom,
 } from "@/atoms/SelectedAccount";
+import { useManagementLinks } from "@/components/Admin/ManagedLink";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
 import { PaginationControls } from "@/components/Dashboard/PaginationControls";
 import { useConfirm, useNotify } from "@/components/Feedback/FeedbackProvider";
+import { Button } from "@/components/ui/button";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { useMySeries } from "@/hooks/useDashboard";
 import { useSelf } from "@/hooks/useUser";
 import { authClient } from "@/lib/auth-client";
@@ -19,7 +23,8 @@ export const Route = createFileRoute("/_app/dashboard/series/")({
   component: SeriesPage,
 });
 
-function SeriesPage() {
+export function SeriesPage() {
+  const links = useManagementLinks("series");
   const { data: user, isLoading: isUserLoading } = useSelf();
   const { data: authSession } = authClient.useSession();
   const sessionUserId = authSession?.user.id;
@@ -65,7 +70,7 @@ function SeriesPage() {
     },
     [selectedAccountId, selectedProfileId, sessionUserId],
   );
-  const { data: seriesData, error, mutate } = useMySeries(page);
+  const { data: seriesData, error, isLoading, mutate } = useMySeries(page);
   const confirm = useConfirm();
   const notify = useNotify();
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -107,91 +112,102 @@ function SeriesPage() {
   }
 
   if (!user) {
-    return <div>ログインしてください</div>;
+    return <PageState title="ログインしてください" />;
   }
 
   const seriesList = seriesData?.items || [];
 
   return (
-    <>
-      <div className="series-page">
-        <div className="page-header">
-          <h1>シリーズ管理</h1>
-          <Link to="/dashboard/series/new" className="new-button">
-            + 新規作成
-          </Link>
-        </div>
+    <div>
+      <PageHeader
+        title="シリーズ管理"
+        action={
+          <Button asChild>
+            <Link {...links.create}>
+              <Plus aria-hidden="true" />
+              新規作成
+            </Link>
+          </Button>
+        }
+      />
 
-        {error ? (
-          <div className="empty-state" role="alert">
-            <p>シリーズを読み込めませんでした</p>
-            <button
-              className="action-btn"
-              onClick={() => void mutate()}
-              type="button"
-            >
-              再試行
-            </button>
-            {page > 1 && (
-              <button
-                className="action-btn"
-                onClick={() => setPage(page - 1)}
+      {error ? (
+        <PageState
+          alert
+          title="シリーズを読み込めませんでした"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => void mutate()}
                 type="button"
               >
-                前のページへ戻る
-              </button>
-            )}
-          </div>
-        ) : seriesList.length === 0 ? (
-          <div className="empty-state">
-            <p>シリーズがありません</p>
-            <Link to="/dashboard/series/new">最初のシリーズを作成</Link>
-          </div>
-        ) : (
-          <div className="series-list">
-            {seriesList.map((series) => (
-              <div key={series.id} className="series-item">
-                <div className="series-info">
-                  <h3>{series.title}</h3>
-                  <div className="series-meta">
-                    <span
-                      className={`visibility-badge ${series.visibility.toLowerCase()}`}
-                    >
-                      {visibility2str(series.visibility)}
-                    </span>
-                    <span>{series.movies?.length || 0}本の動画</span>
-                  </div>
-                </div>
-                <div className="series-actions">
-                  <Link
-                    to="/dashboard/series/$id/edit"
-                    params={{ id: series.id }}
-                    className="action-btn"
-                  >
-                    編集
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(series.id)}
-                    disabled={deletingId === series.id}
-                    className="action-btn delete"
-                  >
-                    {deletingId === series.id ? "削除中..." : "削除"}
-                  </button>
+                再試行
+              </Button>
+              {page > 1 && (
+                <Button
+                  variant="outline"
+                  onClick={() => setPage(page - 1)}
+                  type="button"
+                >
+                  前のページへ戻る
+                </Button>
+              )}
+            </div>
+          }
+        />
+      ) : isLoading ? (
+        <DashboardLoading />
+      ) : seriesList.length === 0 ? (
+        <PageState
+          icon={<Library aria-hidden="true" />}
+          title="シリーズがありません"
+          action={
+            <Button variant="outline" asChild>
+              <Link {...links.create}>最初のシリーズを作成</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <div className="management-list">
+          {seriesList.map((series) => (
+            <div key={series.id} className="management-item">
+              <div className="management-info">
+                <h2>{series.title}</h2>
+                <div className="management-meta">
+                  <span className="management-badge">
+                    {visibility2str(series.visibility)}
+                  </span>
+                  <span>{series.movies?.length || 0}本の動画</span>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-        {!error && seriesData?.pagination && (
-          <PaginationControls
-            onPageChange={setPage}
-            page={page}
-            totalCount={seriesData.pagination.totalCount}
-            totalPages={seriesData.pagination.totalPages}
-          />
-        )}
-      </div>
-    </>
+              <div className="management-actions">
+                <Button asChild size="sm" variant="outline">
+                  <Link {...links.edit(series.id)}>編集</Link>
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => handleDelete(series.id)}
+                  disabled={deletingId === series.id}
+                  variant="ghost"
+                  size="sm"
+                  className="management-delete"
+                >
+                  {deletingId === series.id ? "削除中..." : "削除"}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {!error && seriesData?.pagination && (
+        <PaginationControls
+          onPageChange={setPage}
+          page={page}
+          totalCount={seriesData.pagination.totalCount}
+          totalPages={seriesData.pagination.totalPages}
+        />
+      )}
+    </div>
   );
 }

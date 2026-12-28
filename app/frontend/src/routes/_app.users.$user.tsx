@@ -1,12 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { CircleAlert, UserRoundSearch } from "lucide-react";
 import { useEffect } from "react";
-
 import { LoadErrorMessage } from "@/components/LoadErrorMessage";
 import { MoviesSearchList } from "@/components/SearchList/MoviesSearchList";
 import { SeriesSearchList } from "@/components/SearchList/SeriesSearchList";
 import { type TabItem, TabSwitcher } from "@/components/TabSwitcher";
 import { User } from "@/components/User/User";
 import { UserSkeleton } from "@/components/User/UserSkeleton";
+import { Button } from "@/components/ui/button";
+import { PageState } from "@/components/ui/page";
 import { SiteName } from "@/contexts/env";
 import { useUser } from "@/hooks/useUser";
 
@@ -38,33 +40,34 @@ function UserRoute() {
     );
   }
 
-  if (error && !user) {
+  if (user?.status === "error" && user.code === 404) {
     return (
-      <LoadErrorMessage
-        message="ユーザーを読み込めませんでした"
-        onRetry={() => void mutate()}
+      <PageState
+        alert
+        standalone
+        icon={<UserRoundSearch className="size-10" />}
+        title="ユーザーが見つかりませんでした"
+        action={
+          <Button asChild>
+            <Link to="/">ホームへ戻る</Link>
+          </Button>
+        }
       />
     );
   }
 
-  if (!user) {
+  if (user?.status !== "ok" || !("data" in user) || !user.data) {
     return (
-      <LoadErrorMessage
-        message="ユーザーを読み込めませんでした"
-        onRetry={() => void mutate()}
-      />
-    );
-  }
-
-  if (user.status === "error" && user.code === 404) {
-    return <LoadErrorMessage message="ユーザーが見つかりませんでした" />;
-  }
-
-  if (user.status !== "ok" || !("data" in user) || !user.data) {
-    return (
-      <LoadErrorMessage
-        message="ユーザーを読み込めませんでした"
-        onRetry={() => void mutate()}
+      <PageState
+        alert
+        standalone
+        icon={<CircleAlert className="size-10" />}
+        title="ユーザーを読み込めませんでした"
+        action={
+          <Button type="button" onClick={() => void mutate()}>
+            再試行
+          </Button>
+        }
       />
     );
   }

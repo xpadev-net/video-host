@@ -1,6 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
+import { useManagementLinks } from "@/components/Admin/ManagedLink";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { useProfileSelectionGeneration } from "@/hooks/useProfileSelectionGeneration";
 import { useSelf } from "@/hooks/useUser";
 import { client } from "@/lib/client";
@@ -10,7 +14,8 @@ export const Route = createFileRoute("/_app/dashboard/playlists/new")({
   component: NewPlaylistPage,
 });
 
-function NewPlaylistPage() {
+export function NewPlaylistPage() {
+  const links = useManagementLinks("playlists");
   const navigate = useNavigate();
   const { data: user, isLoading } = useSelf();
 
@@ -60,7 +65,7 @@ function NewPlaylistPage() {
       }
 
       if (selectionGenerationRef.current === selectionGeneration)
-        await navigate({ to: "/dashboard/playlists" });
+        await navigate(links.list);
     } catch (err) {
       if (selectionGenerationRef.current === selectionGeneration)
         setError(err instanceof Error ? err.message : "作成に失敗しました");
@@ -70,58 +75,58 @@ function NewPlaylistPage() {
   };
 
   if (isLoading) return <DashboardLoading />;
-  if (!user) return <div>ログインしてください</div>;
+  if (!user) return <PageState title="ログインしてください" />;
 
   return (
-    <>
-      <div className="new-playlist-page">
-        <h1>プレイリストを作成</h1>
-        <form onSubmit={handleSubmit} className="form">
-          <div className="form-group">
-            <label htmlFor="title">タイトル</label>
-            <input
-              id="title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="description">説明</label>
-            <textarea
-              id="description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={4}
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="visibility">公開設定</label>
-            <select
-              id="visibility"
-              value={visibility}
-              onChange={(e) =>
-                setVisibility(
-                  e.target.value as "PUBLIC" | "UNLISTED" | "PRIVATE",
-                )
-              }
-            >
-              <option value="PUBLIC">公開</option>
-              <option value="UNLISTED">限定公開</option>
-              <option value="PRIVATE">非公開</option>
-            </select>
-          </div>
-          {error && <div className="error-message">{error}</div>}
-          <button
-            type="submit"
-            disabled={!title.trim() || isSubmitting}
-            className="submit-button"
+    <div className="management-editor">
+      <PageHeader title="プレイリストを作成" />
+      <form onSubmit={handleSubmit} className="management-form">
+        <div className="management-field">
+          <label htmlFor="title">タイトル</label>
+          <Input
+            id="title"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+          />
+        </div>
+        <div className="management-field">
+          <label htmlFor="description">説明</label>
+          <textarea
+            id="description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={4}
+          />
+        </div>
+        <div className="management-field">
+          <label htmlFor="visibility">公開設定</label>
+          <select
+            id="visibility"
+            value={visibility}
+            onChange={(e) =>
+              setVisibility(e.target.value as "PUBLIC" | "UNLISTED" | "PRIVATE")
+            }
           >
-            {isSubmitting ? "作成中..." : "作成"}
-          </button>
-        </form>
-      </div>
-    </>
+            <option value="PUBLIC">公開</option>
+            <option value="UNLISTED">限定公開</option>
+            <option value="PRIVATE">非公開</option>
+          </select>
+        </div>
+        {error && (
+          <div className="management-error" role="alert">
+            {error}
+          </div>
+        )}
+        <Button
+          type="submit"
+          disabled={!title.trim() || isSubmitting}
+          className="self-start"
+        >
+          {isSubmitting ? "作成中..." : "作成"}
+        </Button>
+      </form>
+    </div>
   );
 }

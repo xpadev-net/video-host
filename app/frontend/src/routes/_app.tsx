@@ -51,7 +51,7 @@ function AppLayout() {
   return (
     <>
       <ProfileChangeWatcher />
-      {!isPending && selection.login === login && (
+      {!isPending && !selection.admin && selection.login === login && (
         <SWRConfig
           key={JSON.stringify(selection)}
           value={{ provider: () => new Map() }}

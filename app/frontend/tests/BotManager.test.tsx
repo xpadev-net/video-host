@@ -14,13 +14,27 @@ import { BotManager } from "@/components/Dashboard/BotManager";
 const mocks = vi.hoisted(() => ({
   role: "USER",
   issue: vi.fn(),
+  assign: vi.fn(),
   get: vi.fn(),
 }));
 vi.mock("@/hooks/useAccount", () => ({
   useAccount: () => ({ data: { id: "a", role: mocks.role } }),
 }));
 vi.mock("@/hooks/useDashboard", () => ({
-  useAccounts: () => ({ data: [{ id: "a", name: "A" }] }),
+  systemRequest: { headers: { "X-Account-Id": "", "X-Profile-Id": "" } },
+  useAccounts: (query: string | null) => ({
+    data: query
+      ? {
+          items: [
+            { id: "a", name: "A", profileCount: 1 },
+            { id: "another", name: "A", profileCount: 1 },
+          ],
+          totalCount: 2,
+          page: 1,
+          limit: 20,
+        }
+      : undefined,
+  }),
 }));
 vi.mock("@/components/Feedback/FeedbackProvider", () => ({
   useConfirm: () => vi.fn(),
@@ -31,7 +45,10 @@ vi.mock("@/lib/client", () => ({
       v4: {
         bots: {
           $get: mocks.get,
-          ":botId": { managers: {}, credentials: { $post: mocks.issue } },
+          ":botId": {
+            managers: { ":accountId": { $put: mocks.assign } },
+            credentials: { $post: mocks.issue },
+          },
         },
       },
     },
@@ -83,7 +100,21 @@ it("offers manager assignment and bot creation only to an elevated server admin"
   mount(true);
   await screen.findByText("Botを作成");
   expect(screen.getByText("解除")).toBeTruthy();
-  expect(screen.getByText("追加")).toBeTruthy();
+  expect(screen.queryByText("認証情報を発行")).toBeNull();
+  expect(screen.queryByText("追加")).toBeNull();
+  fireEvent.change(screen.getByLabelText("アカウントを検索"), {
+    target: { value: "A" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "検索" }));
+  expect(screen.getByText("追加済み")).toBeTruthy();
+  mocks.assign.mockResolvedValueOnce(new Response());
+  fireEvent.click(screen.getByRole("button", { name: /another.*追加/ }));
+  await waitFor(() =>
+    expect(mocks.assign).toHaveBeenCalledWith(
+      { param: { botId: "b", accountId: "another" } },
+      { headers: { "X-Account-Id": "", "X-Profile-Id": "" } },
+    ),
+  );
 });
 
 it("lets a manager issue a scoped key and never restores it after dismissal", async () => {

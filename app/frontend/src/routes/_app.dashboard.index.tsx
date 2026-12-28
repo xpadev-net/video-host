@@ -1,7 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BookOpen, Film, Link2, ListVideo, Upload } from "lucide-react";
+import {
+  ChevronRight,
+  Film,
+  Library,
+  Link2,
+  ListVideo,
+  Upload,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { DashboardLoading } from "@/components/Dashboard/DashboardLoading";
+import { Button } from "@/components/ui/button";
+import { PageHeader, PageState } from "@/components/ui/page";
 import { useAuthConfig } from "@/hooks/useAuthConfig";
 import { useSelf } from "@/hooks/useUser";
 import { authClient } from "@/lib/auth-client";
@@ -10,6 +19,16 @@ export const Route = createFileRoute("/_app/dashboard/")({
   head: () => ({ meta: [{ title: "ダッシュボード" }] }),
   component: DashboardPage,
 });
+
+const shortcuts = [
+  { to: "/dashboard/videos", label: "動画を管理", icon: Film },
+  { to: "/dashboard/series/new", label: "シリーズを作成", icon: Library },
+  {
+    to: "/dashboard/playlists/new",
+    label: "プレイリストを作成",
+    icon: ListVideo,
+  },
+] as const;
 
 function DashboardPage() {
   const { data: user, isLoading } = useSelf();
@@ -51,66 +70,72 @@ function DashboardPage() {
 
   if (!user) {
     return (
-      <div className="dashboard-auth-required">
-        <p>ダッシュボードにアクセスするにはログインが必要です。</p>
-        <Link to="/login">ログイン</Link>
-      </div>
+      <PageState
+        title="ログインが必要です"
+        action={
+          <Button asChild>
+            <Link to="/login" search={{ callback: "/dashboard" }}>
+              ログイン
+            </Link>
+          </Button>
+        }
+      />
     );
   }
 
   return (
     <>
-      <div className="dashboard-home">
-        <h1>ようこそ、{user.name}さん</h1>
-        <div className="dashboard-cards">
-          <Link to="/dashboard/videos/new" className="dashboard-card">
-            <Upload
-              aria-hidden="true"
-              className="dashboard-card-icon size-10"
-            />
-            <span className="dashboard-card-title">動画をアップロード</span>
-          </Link>
-          <Link to="/dashboard/videos" className="dashboard-card">
-            <Film aria-hidden="true" className="dashboard-card-icon size-10" />
-            <span className="dashboard-card-title">動画を管理</span>
-          </Link>
-          <Link to="/dashboard/series/new" className="dashboard-card">
-            <BookOpen
-              aria-hidden="true"
-              className="dashboard-card-icon size-10"
-            />
-            <span className="dashboard-card-title">シリーズを作成</span>
-          </Link>
-          <Link to="/dashboard/playlists/new" className="dashboard-card">
-            <ListVideo
-              aria-hidden="true"
-              className="dashboard-card-icon size-10"
-            />
-            <span className="dashboard-card-title">プレイリストを作成</span>
-          </Link>
-          {authConfig?.accountLinkingEnabled && authConfig.ssoProviderId && (
-            <button
-              type="button"
-              className="dashboard-card"
-              onClick={handleLinkSso}
-              disabled={linking}
-            >
-              <Link2
+      <PageHeader
+        title="ダッシュボード"
+        action={
+          <Button asChild>
+            <Link to="/dashboard/videos/new">
+              <Upload aria-hidden="true" />
+              動画をアップロード
+            </Link>
+          </Button>
+        }
+      />
+      <p className="mb-4 wrap-anywhere text-muted-foreground">
+        ようこそ、{user.name}さん
+      </p>
+      <div className="grid gap-3 md:grid-cols-3">
+        {shortcuts.map(({ to, label, icon: Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            className="group flex items-center gap-3 rounded-lg border bg-card p-4 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 md:flex-col md:items-start md:gap-6 md:p-5"
+          >
+            <Icon aria-hidden="true" className="size-6 shrink-0" />
+            <span className="flex flex-1 items-center justify-between gap-2 md:w-full">
+              {label}
+              <ChevronRight
                 aria-hidden="true"
-                className="dashboard-card-icon size-10"
+                className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
               />
-              <span className="dashboard-card-title">
-                {linking ? "連携中..." : `${authConfig.ssoDisplayName}と連携`}
-              </span>
-            </button>
+            </span>
+          </Link>
+        ))}
+      </div>
+      {authConfig?.accountLinkingEnabled && authConfig.ssoProviderId && (
+        <div className="mt-6 border-t pt-6">
+          <Button
+            variant="outline"
+            type="button"
+            className="h-auto max-w-full whitespace-normal wrap-anywhere"
+            onClick={handleLinkSso}
+            disabled={linking}
+          >
+            <Link2 aria-hidden="true" />
+            {linking ? "連携中..." : `${authConfig.ssoDisplayName}と連携`}
+          </Button>
+          {linkError && (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              {linkError}
+            </p>
           )}
         </div>
-        {linkError && (
-          <p role="alert" className="text-destructive">
-            {linkError}
-          </p>
-        )}
-      </div>
+      )}
     </>
   );
 }

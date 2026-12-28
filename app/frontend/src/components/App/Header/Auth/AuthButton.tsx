@@ -18,10 +18,8 @@ import {
   StopPlayerAtom,
 } from "@/atoms/Player";
 import {
-  adminModeAtom,
   restoreLoginAtom,
   selectedProfileIdAtom,
-  selectionAtom,
   uploadSelectionLockedAtom,
 } from "@/atoms/SelectedAccount";
 import { useNotify } from "@/components/Feedback/FeedbackProvider";
@@ -37,11 +35,10 @@ const AuthButton = () => {
     select: (state) => state.location.pathname,
   });
   const restore = useSetAtom(restoreLoginAtom);
-  const { profile, admin } = useAtomValue(selectionAtom);
+  const profile = useAtomValue(selectedProfileIdAtom);
   const { data: profiles } = useProfiles();
   const active = profiles?.find((row) => row.id === profile);
   const { data: account } = useAccount();
-  const setAdmin = useSetAtom(adminModeAtom);
   const setProfile = useSetAtom(selectedProfileIdAtom);
   const locked = useAtomValue(uploadSelectionLockedAtom);
   const [open, setOpen] = useState(false);
@@ -113,7 +110,7 @@ const AuthButton = () => {
         <button
           ref={trigger}
           type="button"
-          aria-label={`アカウントメニュー（${name}${admin ? "、管理モード" : ""}）`}
+          aria-label={`アカウントメニュー（${name}）`}
           aria-expanded={open}
           aria-controls={open ? menuId : undefined}
           onClick={() => setOpen(!open)}
@@ -129,14 +126,6 @@ const AuthButton = () => {
             />
           ) : (
             (Array.from(name.trim())[0] ?? "?")
-          )}
-          {admin && (
-            <span
-              className="absolute -right-1 -bottom-1 rounded-full bg-amber-400 p-0.5 text-black"
-              title="管理モード"
-            >
-              <ShieldCheck size={15} />
-            </span>
           )}
         </button>
         {open && (
@@ -197,23 +186,15 @@ const AuthButton = () => {
                   ダッシュボード
                 </Link>
               )}
-              {account?.role === "ADMIN" && (
-                <button
-                  type="button"
-                  disabled={locked}
+              {account?.role === "ADMIN" && !locked && (
+                <a
+                  href="/admin"
                   className={item}
-                  aria-pressed={admin}
-                  onClick={() => {
-                    setOpen(false);
-                    setAdmin(!admin);
-                  }}
+                  onClick={() => setOpen(false)}
                 >
                   <ShieldCheck size={18} />
-                  管理モード
-                  <span className="ml-auto text-xs">
-                    {admin ? "オン" : "オフ"}
-                  </span>
-                </button>
+                  システム管理
+                </a>
               )}
               <button
                 type="button"

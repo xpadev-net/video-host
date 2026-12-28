@@ -1,46 +1,92 @@
-import { Link } from "@tanstack/react-router";
-import type { InferResponseType } from "hono";
 import { useAtom, useAtomValue } from "jotai";
-import { type FC, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
-  adminModeAtom,
   selectedAccountIdAtom,
   selectedProfileIdAtom,
   uploadSelectionLockedAtom,
 } from "@/atoms/SelectedAccount";
 import { ProfileVisibilityEditor } from "@/components/Dashboard/ProfileVisibilityEditor";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAccount } from "@/hooks/useAccount";
-import { useAccounts } from "@/hooks/useDashboard";
 import { useProfiles } from "@/hooks/useProfiles";
 import { useSelf } from "@/hooks/useUser";
 import { authClient } from "@/lib/auth-client";
 import { client } from "@/lib/client";
 
-type Account = InferResponseType<
-  (typeof client.api.v4)["accounts"]["$get"]
->["data"][number];
-
-export const AccountSwitcher: FC = () => {
-  const { data: user, mutate: mutateSelf } = useSelf();
-  const { data: authSession } = authClient.useSession();
-  const sessionUserId = authSession?.user.id;
+export function AccountSwitcher() {
   const { data: account } = useAccount();
-  const [adminMode, setAdminMode] = useAtom(adminModeAtom);
-  const canAdmin = account?.role === "ADMIN";
-  const isAdmin = canAdmin && adminMode;
-  const { data: accounts } = useAccounts(Boolean(isAdmin));
-  const {
-    data: profiles,
-    error: profilesLoadError,
-    mutate: mutateProfiles,
-  } = useProfiles();
-  const [selectedAccountId, setSelectedAccountId] = useAtom(
-    selectedAccountIdAtom,
-  );
+  const { data: profiles } = useProfiles();
   const [selectedProfileId, setSelectedProfileId] = useAtom(
     selectedProfileIdAtom,
   );
   const selectionLocked = useAtomValue(uploadSelectionLockedAtom);
+  const profileList = profiles ?? [];
+  const selectedProfile = profileList.find(
+    (profile) => profile.id === selectedProfileId,
+  );
+  const profileSelectValue = selectedProfile?.id ?? "";
+
+  const handleProfileChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    if (selectionLocked) return;
+    const value = event.target.value;
+    const nextProfileId = value || null;
+    setSelectedProfileId(nextProfileId);
+  };
+
+  return (
+    <div className="text-sm wrap-anywhere">
+      {selectionLocked && (
+        <p role="status" className="mb-2 text-muted-foreground">
+          アップロード処理が完了するまでプロフィールの切替はできません。
+        </p>
+      )}
+      {profileList.length > 0 && (
+        <>
+          <label htmlFor="profile-select" className="account-switcher-label">
+            プロフィール
+          </label>
+          <select
+            id="profile-select"
+            value={profileSelectValue}
+            onChange={handleProfileChange}
+            disabled={selectionLocked}
+            className="account-switcher-select"
+          >
+            <option value="" disabled>
+              プロフィールを選択してください
+            </option>
+            {profileList.map((profile) => (
+              <option key={profile.id} value={profile.id}>
+                {profile.name} @{profile.username}
+                {profile.isDefault ? "（既定）" : ""}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      <div className="mt-4">
+        <CreateProfileForm />
+      </div>
+      {account?.role === "ADMIN" && !selectionLocked && (
+        <Button asChild variant="link" className="mt-2">
+          <a href="/admin">システム管理</a>
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function CreateProfileForm() {
+  const { data: authSession } = authClient.useSession();
+  const sessionUserId = authSession?.user.id;
+
+  const selectedAccountId = useAtomValue(selectedAccountIdAtom);
+  const [selectedProfileId, setSelectedProfileId] = useAtom(
+    selectedProfileIdAtom,
+  );
+  const selectionLocked = useAtomValue(uploadSelectionLockedAtom);
+  const { mutate: mutateProfiles } = useProfiles();
   const uploadBusyRef = useRef(selectionLocked);
   const creationRequestRef = useRef(0);
   const selectedAccountIdRef = useRef(selectedAccountId);
@@ -51,8 +97,6 @@ export const AccountSwitcher: FC = () => {
   const [newUsername, setNewUsername] = useState("");
   const [profileError, setProfileError] = useState<string | null>(null);
   const [isCreatingProfile, setIsCreatingProfile] = useState(false);
-
-  const profileList = profiles ?? [];
 
   useLayoutEffect(
     () => () => {
@@ -82,44 +126,6 @@ export const AccountSwitcher: FC = () => {
     selectedAccountIdRef.current = selectedAccountId;
     uploadBusyRef.current = selectionLocked;
   }, [selectedAccountId, selectedProfileId, sessionUserId, selectionLocked]);
-
-  useEffect(() => {
-    if (account && !isAdmin) {
-      if (adminMode) setAdminMode(false);
-      if (selectedAccountId) setSelectedAccountId(null);
-      return;
-    }
-    if (selectedAccountId && accounts) {
-      const accountExists = (accounts ?? []).some(
-        (account) => account.id === selectedAccountId,
-      );
-      if (!accountExists) setSelectedAccountId(null);
-    }
-  }, [
-    selectedAccountId,
-    accounts,
-    setSelectedAccountId,
-    isAdmin,
-    account,
-    adminMode,
-    setAdminMode,
-  ]);
-
-  const accountList: Account[] = accounts ?? [];
-  const selectedAccount = selectedAccountId
-    ? accountList.find((account) => account.id === selectedAccountId)
-    : null;
-  const selectedProfile = profileList.find(
-    (profile) => profile.id === selectedProfileId,
-  );
-  const profileSelectValue = selectedProfile?.id ?? "";
-
-  const handleProfileChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    if (selectionLocked) return;
-    const value = event.target.value;
-    const nextProfileId = value || null;
-    setSelectedProfileId(nextProfileId);
-  };
 
   const handleCreateProfile = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -192,140 +198,120 @@ export const AccountSwitcher: FC = () => {
   };
 
   return (
-    <div className="account-switcher">
-      {selectionLocked && (
-        <p role="status">
-          アップロード処理が完了するまでプロフィールの切替はできません。
-        </p>
-      )}
-      {profilesLoadError && (
-        <p role="alert">
-          プロフィールを更新できませんでした。{" "}
-          <button type="button" onClick={() => void mutateProfiles()}>
-            再試行
-          </button>
-        </p>
-      )}
-      {profileList.length > 0 && (
-        <>
-          <label htmlFor="profile-select" className="account-switcher-label">
-            プロフィール
-          </label>
-          <select
-            id="profile-select"
-            value={profileSelectValue}
-            onChange={handleProfileChange}
-            disabled={selectionLocked}
-            className="account-switcher-select"
-          >
-            <option value="" disabled>
-              プロフィールを選択してください
-            </option>
-            {profileList.map((profile) => (
-              <option key={profile.id} value={profile.id}>
-                {profile.name} @{profile.username}
-                {profile.isDefault ? "（既定）" : ""}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
-      {selectedProfile && (
-        <ProfileActions
-          key={`actions:${selectedProfile.id}`}
-          id={selectedProfile.id}
-          username={selectedProfile.username}
-          isDefault={selectedProfile.isDefault}
-          alternatives={profileList.filter(
-            (row) => row.id !== selectedProfile.id,
-          )}
-          disabled={selectionLocked}
-          accountId={selectedAccountId ?? undefined}
-          refresh={mutateProfiles}
-        />
-      )}
-      {user && (
-        <ProfileVisibilityEditor
-          key={`visibility:${user.id}`}
-          profile={user}
-          selectedProfileId={user.id}
-          onSaved={() => void mutateSelf()}
-        />
-      )}
-      <form className="mt-3 flex flex-col gap-2" onSubmit={handleCreateProfile}>
-        <input
-          className="w-full rounded-md border border-border px-3 py-2"
+    <form className="flex flex-col gap-4" onSubmit={handleCreateProfile}>
+      <div className="management-field">
+        <label htmlFor="new-profile-name">表示名</label>
+        <Input
+          id="new-profile-name"
           aria-label="プロフィール表示名"
-          placeholder="表示名"
           value={newName}
           onChange={(event) => setNewName(event.target.value)}
           maxLength={191}
           required
         />
-        <input
-          className="w-full rounded-md border border-border px-3 py-2"
+      </div>
+      <div className="management-field">
+        <label htmlFor="new-profile-username">ユーザー名</label>
+        <Input
+          id="new-profile-username"
           aria-label="プロフィールユーザー名"
-          placeholder="ユーザー名（3〜32文字）"
+          aria-describedby="profile-username-hint"
           value={newUsername}
           onChange={(event) => setNewUsername(event.target.value)}
           pattern={"[A-Za-z0-9_\\-]{3,32}"}
           required
         />
-        <button
-          type="submit"
-          className="rounded-md border border-border px-3 py-2 font-medium disabled:opacity-50"
-          disabled={isCreatingProfile || selectionLocked}
-        >
-          {isCreatingProfile ? "作成中..." : "プロフィールを追加"}
-        </button>
-        {profileError && <p role="alert">{profileError}</p>}
-      </form>
-      {canAdmin && (
-        <label className="mt-3 flex gap-2">
-          <input
-            type="checkbox"
-            checked={adminMode}
-            disabled={selectionLocked}
-            onChange={(event) => setAdminMode(event.target.checked)}
-          />
-          管理モード
-        </label>
+        <p id="profile-username-hint" className="text-xs text-muted-foreground">
+          半角英数字、ハイフン、アンダースコアで3〜32文字
+        </p>
+      </div>
+      <Button
+        type="submit"
+        className="self-start"
+        disabled={isCreatingProfile || selectionLocked}
+      >
+        {isCreatingProfile ? "作成中..." : "プロフィールを追加"}
+      </Button>
+      {profileError && (
+        <p role="alert" className="text-destructive">
+          {profileError}
+        </p>
       )}
-      {isAdmin && (
-        <>
-          <label htmlFor="account-select" className="account-switcher-label">
-            表示アカウント
-          </label>
-          <select
-            id="account-select"
-            value={selectedAccountId || ""}
-            disabled={selectionLocked}
-            onChange={(event) => {
-              if (selectionLocked) return;
-              setSelectedAccountId(event.target.value || null);
-            }}
-            className="account-switcher-select"
-          >
-            <option value="">{account?.name}（自分）</option>
-            {accountList.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name}
-              </option>
-            ))}
-          </select>
-          <Link to="/dashboard/admin/accounts" className="mt-3 block underline">
-            アカウント管理
-          </Link>
-          {selectedAccount && (
-            <div className="account-switcher-note">
-              {selectedAccount.name} を管理中
+    </form>
+  );
+}
+
+export function ProfileManagement() {
+  const { data: user, error, isLoading, mutate: mutateSelf } = useSelf();
+  const { data: profileList = [], mutate: mutateProfiles } = useProfiles();
+  const selectedProfileId = useAtomValue(selectedProfileIdAtom);
+  const selectedAccountId = useAtomValue(selectedAccountIdAtom);
+  const selectionLocked = useAtomValue(uploadSelectionLockedAtom);
+  const selectedProfile = profileList.find(
+    (profile) => profile.id === selectedProfileId,
+  );
+
+  return (
+    <div className="management-editor space-y-6">
+      {selectedProfile && (
+        <section className="management-form">
+          <div>
+            <h2 className="text-lg font-semibold">{selectedProfile.name}</h2>
+            <p className="text-muted-foreground">
+              @{selectedProfile.username}
+              {selectedProfile.isDefault ? " · 既定" : ""}
+            </p>
+          </div>
+          {isLoading && !user && (
+            <p role="status" className="text-muted-foreground">
+              読み込み中...
+            </p>
+          )}
+          {(error || (!user && !isLoading)) && (
+            <div role="alert" className="management-error">
+              プロフィールを読み込めませんでした。
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => void mutateSelf()}
+              >
+                再試行
+              </Button>
             </div>
           )}
-        </>
+          {user?.id === selectedProfile.id && (
+            <ProfileVisibilityEditor
+              key={user.id}
+              profile={user}
+              selectedProfileId={user.id}
+              onSaved={() => {
+                void mutateSelf();
+                void mutateProfiles();
+              }}
+            />
+          )}
+
+          <ProfileActions
+            key={`actions:${selectedProfile.id}`}
+            id={selectedProfile.id}
+            username={selectedProfile.username}
+            isDefault={selectedProfile.isDefault}
+            alternatives={profileList.filter(
+              (row) => row.id !== selectedProfile.id,
+            )}
+            disabled={selectionLocked}
+            accountId={selectedAccountId ?? undefined}
+            refresh={mutateProfiles}
+          />
+        </section>
       )}
+      <section className="management-form">
+        <h2 className="text-lg font-semibold">新しいプロフィールを作成</h2>
+        <CreateProfileForm />
+      </section>
     </div>
   );
-};
+}
 
 function ProfileActions({
   id,
@@ -378,17 +364,18 @@ function ProfileActions({
       setBusy(false);
     }
   };
+  if (isDefault && alternatives.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2 my-2 text-sm">
+    <div className="flex flex-wrap items-center gap-2 border-t pt-4 text-sm">
       {!isDefault && (
-        <button
+        <Button
           type="button"
-          className="underline"
+          variant="outline"
           disabled={disabled || busy}
           onClick={() => void save(false)}
         >
           既定にする
-        </button>
+        </Button>
       )}
       {alternatives.length > 0 &&
         (confirming ? (
@@ -411,9 +398,10 @@ function ProfileActions({
                 ))}
               </select>
             )}
-            <div className="flex justify-between">
-              <button
+            <div className="flex flex-wrap gap-3">
+              <Button
                 type="button"
+                variant="outline"
                 disabled={busy}
                 onClick={() => {
                   setConfirming(false);
@@ -421,27 +409,33 @@ function ProfileActions({
                 }}
               >
                 キャンセル
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="text-red-600 disabled:opacity-50"
+                variant="destructive"
                 disabled={disabled || busy || (isDefault && !replacementId)}
                 onClick={() => void save(true)}
               >
                 削除する
-              </button>
+              </Button>
             </div>
           </>
         ) : (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            className="text-destructive"
             disabled={disabled || busy}
             onClick={() => setConfirming(true)}
           >
             プロフィールを削除
-          </button>
+          </Button>
         ))}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

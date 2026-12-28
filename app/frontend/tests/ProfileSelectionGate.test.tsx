@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
     | undefined,
   error: false,
   loading: false,
-  pathname: "/",
   mutate: vi.fn(),
 }));
 vi.mock("@/lib/auth-client", () => ({
@@ -34,9 +33,6 @@ vi.mock("@/hooks/useProfiles", () => ({
     mutate: mocks.mutate,
   }),
 }));
-vi.mock("@tanstack/react-router", () => ({
-  useRouterState: () => mocks.pathname,
-}));
 vi.mock("@/components/Dashboard/AccountSwitcher", () => ({
   AccountSwitcher: () => <div>プロフィール選択・作成フォーム</div>,
 }));
@@ -52,7 +48,6 @@ beforeEach(() => {
   mocks.profiles = [{ id: "profile-a" }];
   mocks.error = false;
   mocks.loading = false;
-  mocks.pathname = "/";
 });
 function setup(profileId: string | null = null, uploadActive = false) {
   const store = createStore();

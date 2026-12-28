@@ -19,15 +19,20 @@ it("restores a tab only for the same login and ignores old shared selections", (
   const first = createStore();
   first.set(restoreLoginAtom, "one");
   expect(first.get(selectedProfileIdAtom)).toBeNull();
+  first.set(selectedProfileIdAtom, "my-profile");
   first.set(adminModeAtom, true);
+  expect(first.get(selectedProfileIdAtom)).toBeNull();
   first.set(selectedAccountIdAtom, "other");
   first.set(selectedProfileIdAtom, "p");
   const reload = createStore();
   reload.set(restoreLoginAtom, "one");
-  expect(reload.get(selectionAtom)).toEqual(first.get(selectionAtom));
-  reload.set(adminModeAtom, false);
-  expect(reload.get(selectedAccountIdAtom)).toBeNull();
-  expect(reload.get(selectedProfileIdAtom)).toBeNull();
+  expect(reload.get(selectionAtom)).toMatchObject({
+    admin: false,
+    account: null,
+    profile: "my-profile",
+  });
+  first.set(adminModeAtom, false);
+  expect(first.get(selectionAtom)).toEqual(reload.get(selectionAtom));
   first.set(restoreLoginAtom, "two");
   expect(first.get(selectionAtom)).toMatchObject({
     admin: false,
@@ -69,4 +74,26 @@ it("isolates history by profile and mode even for delayed player cleanup", () =>
   expect(store.get(own).m.title).toBe("private");
   expect(store.get(own).n.movieId).toBe("n");
   stop();
+});
+
+it("discards legacy stored administration before personal browsing", () => {
+  sessionStorage.setItem(
+    "video-host:selection",
+    JSON.stringify({
+      login: "one",
+      admin: true,
+      account: "other",
+      profile: "foreign",
+    }),
+  );
+  const store = createStore();
+  store.set(restoreLoginAtom, "one");
+  expect(store.get(selectionAtom)).toMatchObject({
+    admin: false,
+    account: null,
+    profile: null,
+  });
+  expect(sessionStorage.getItem("video-host:selection")).not.toContain(
+    "foreign",
+  );
 });

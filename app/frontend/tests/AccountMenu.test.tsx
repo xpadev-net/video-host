@@ -8,7 +8,7 @@ import {
 } from "@/atoms/SelectedAccount";
 import { AuthButton } from "@/components/App/Header/Auth";
 
-const route = vi.hoisted(() => ({ pathname: "/" }));
+const route = vi.hoisted(() => ({ pathname: "/", role: "ADMIN" }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
     to,
@@ -41,7 +41,7 @@ vi.mock("@/components/Feedback/FeedbackProvider", () => ({
   useNotify: () => vi.fn(),
 }));
 vi.mock("@/hooks/useAccount", () => ({
-  useAccount: () => ({ data: { role: "ADMIN" } }),
+  useAccount: () => ({ data: { role: route.role } }),
 }));
 vi.mock("@/hooks/useProfiles", () => ({
   useProfiles: () => ({
@@ -57,6 +57,7 @@ vi.mock("@/lib/auth-client", () => ({
 afterEach(() => {
   cleanup();
   route.pathname = "/";
+  route.role = "ADMIN";
 });
 function setup(locked = false) {
   const store = createStore();
@@ -86,7 +87,7 @@ it("keeps the dashboard shortcut inactive on subpages", () => {
   expect(link.getAttribute("href")).toBe("/dashboard");
   expect(link.hasAttribute("aria-current")).toBe(false);
 });
-it("switches identity and admin mode explicitly from the account dropdown", () => {
+it("keeps personal profile switching and links to the separate administrator area", () => {
   const { button, store } = setup();
   expect(
     screen
@@ -97,13 +98,21 @@ it("switches identity and admin mode explicitly from the account dropdown", () =
   expect(store.get(selectedProfileIdAtom)).toBe("b");
   expect(button.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(button);
-  fireEvent.click(screen.getByRole("button", { name: /管理モード/ }));
-  expect(store.get(adminModeAtom)).toBe(true);
+  expect(
+    screen.getByRole("link", { name: "システム管理" }).getAttribute("href"),
+  ).toBe("/admin");
+  expect(screen.queryByText("管理モード")).toBeNull();
+  expect(store.get(adminModeAtom)).toBe(false);
+});
+it("hides system administration for ordinary users", () => {
+  route.role = "USER";
+  setup();
+  expect(screen.queryByRole("link", { name: "システム管理" })).toBeNull();
 });
 it("respects the upload lock and closes on Escape and outside presses", () => {
   const { button, store } = setup(true);
   fireEvent.click(screen.getByRole("button", { name: /Bob/ }));
-  fireEvent.click(screen.getByRole("button", { name: /管理モード/ }));
+  expect(screen.queryByRole("link", { name: "システム管理" })).toBeNull();
   expect(store.get(selectedProfileIdAtom)).toBe("a");
   expect(store.get(adminModeAtom)).toBe(false);
   fireEvent.keyDown(document, { key: "Escape" });
