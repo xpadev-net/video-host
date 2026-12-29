@@ -69,6 +69,7 @@ export const profilesRoute = app
       select: {
         defaultProfileId: true,
         profiles: {
+          where: { kind: "HUMAN" },
           include: { profileViewers: { include: { user: true } } },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         },
