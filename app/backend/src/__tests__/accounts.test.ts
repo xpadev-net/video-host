@@ -102,7 +102,7 @@ describe("accounts and profiles", () => {
         name: true,
         role: true,
         createdAt: true,
-        _count: { select: { profiles: true } },
+        _count: { select: { profiles: { where: { kind: "HUMAN" } } } },
       },
     });
   });
@@ -125,7 +125,10 @@ describe("accounts and profiles", () => {
         { name: { contains } },
         {
           profiles: {
-            some: { OR: [{ name: { contains } }, { username: { contains } }] },
+            some: {
+              kind: "HUMAN",
+              OR: [{ name: { contains } }, { username: { contains } }],
+            },
           },
         },
       ],
@@ -168,7 +171,10 @@ describe("accounts and profiles", () => {
         name: true,
         role: true,
         createdAt: true,
-        profiles: { select: { id: true, name: true, username: true } },
+        profiles: {
+          where: { kind: "HUMAN" },
+          select: { id: true, name: true, username: true },
+        },
       },
     });
     expect((await server.request("/accounts/missing")).status).toBe(404);
@@ -193,6 +199,44 @@ describe("accounts and profiles", () => {
     expect(database.authUser.create.mock.calls[0][0].data).toMatchObject({
       name: "Shared",
       profiles: { create: { name: "Shared", username: "shared" } },
+    });
+  });
+  it("lists only HUMAN profiles for an account", async () => {
+    const profile = {
+      id: "a",
+      name: "A",
+      username: "aaa",
+      role: "USER",
+      visibility: "PUBLIC",
+    };
+    database.authUser.findUnique.mockResolvedValueOnce({
+      defaultProfileId: "a",
+      profiles: [profile],
+    });
+    const response = await app("ADMIN", false).request(
+      "/profiles?accountId=target",
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual([
+      {
+        id: "a",
+        name: "A",
+        username: "aaa",
+        role: "USER",
+        visibility: "PUBLIC",
+        isDefault: true,
+      },
+    ]);
+    expect(database.authUser.findUnique).toHaveBeenCalledWith({
+      where: { id: "target" },
+      select: {
+        defaultProfileId: true,
+        profiles: {
+          where: { kind: "HUMAN" },
+          include: { profileViewers: { include: { user: true } } },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        },
+      },
     });
   });
   it("denies access to another account's profiles for ordinary accounts", async () => {

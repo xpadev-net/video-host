@@ -29,7 +29,10 @@ const accountSummary = {
 } as const;
 const accountDetail = {
   ...accountSummary,
-  profiles: { select: { id: true, name: true, username: true } },
+  profiles: {
+    where: { kind: "HUMAN" as const },
+    select: { id: true, name: true, username: true },
+  },
 } as const;
 
 const app = new Hono<Env>();
@@ -56,7 +59,10 @@ export const accountsRoute = app
         { name: { contains } },
         {
           profiles: {
-            some: { OR: [{ name: { contains } }, { username: { contains } }] },
+            some: {
+              kind: "HUMAN",
+              OR: [{ name: { contains } }, { username: { contains } }],
+            },
           },
         },
       ];
@@ -65,7 +71,10 @@ export const accountsRoute = app
       prisma.authUser.count({ where }),
       prisma.authUser.findMany({
         where,
-        select: { ...accountSummary, _count: { select: { profiles: true } } },
+        select: {
+          ...accountSummary,
+          _count: { select: { profiles: { where: { kind: "HUMAN" } } } },
+        },
         orderBy: [{ createdAt: "desc" }, { id: "asc" }],
         skip: (page - 1) * limit,
         take: limit,
